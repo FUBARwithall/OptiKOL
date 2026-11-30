@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    html {
+        overflow-y: auto;
+    }
+
+    /* Refined Utility typography & body surface */
+    body {
+        @apply text-slate-800 bg-[#f8fafc] antialiased selection:bg-primary/20 selection:text-primary;
+        overflow: visible;
+    }
+
+    /* Keep desktop sidebar pinned/sticky when page scrolls */
+    @media (min-width: 1024px) {
+        .drawer-side {
+            position: sticky !important;
+            top: 0 !important;
+            height: 100vh !important;
+            align-self: start !important;
+        }
+    }
+
+    /* Prevent closed dropdowns from extending container scrollHeight */
+    .dropdown:not(.dropdown-open):not(:focus):not(:focus-within) > .dropdown-content {
+        display: none !important;
+    }
+
+    /* Tabular numbers for all stats, money, and metric displays */
+    .font-mono {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+@layer components {
+    /* Emil Kowalski Button Physics: Tactile, snappy 100ms ease-out press */
+    .btn {
+        @apply transition-transform duration-100 ease-out active:scale-[0.98];
+    }
+
+    /* Refined Surface Cards: Hairline crisp borders and 1px soft depth */
+    .card-refined {
+        @apply bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_0_rgba(15,23,42,0.03),0_1px_2px_-1px_rgba(15,23,42,0.03)];
+    }
+
+    /* Micro-interaction for interactive list rows */
+    .table-row-hover {
+        @apply transition-colors duration-150 ease-out hover:bg-slate-50/70;
+    }
+
+    /* Flip Card 3D Utility */
+    .perspective-1000 {
+        perspective: 1000px;
+    }
+    .transform-style-3d {
+        transform-style: preserve-3d;
+    }
+    .backface-hidden {
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+        transform: rotateY(180deg);
+    }
+}
