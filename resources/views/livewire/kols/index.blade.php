@@ -329,7 +329,7 @@
                                         <x-mary-popover position="top-start" offset="8">
                                             <x-slot:trigger>
                                                 <a
-                                                    href="{{ $social->profile_url }}"
+                                                    href="{{ $social->safe_profile_url ?? '#' }}"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     aria-label="Buka profil {{ $platformLabel }} {{ '@' . $social->username }}"
@@ -341,7 +341,7 @@
 
                                             <x-slot:content class="min-w-44 p-3 text-left">
                                                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400">{{ $platformLabel }}</div>
-                                                <a href="{{ $social->profile_url }}" target="_blank" rel="noopener noreferrer" class="mt-0.5 block font-mono text-sm font-semibold text-primary hover:underline">
+                                                <a href="{{ $social->safe_profile_url ?? '#' }}" target="_blank" rel="noopener noreferrer" class="mt-0.5 block font-mono text-sm font-semibold text-primary hover:underline">
                                                     {{ '@' . $social->username }} ↗
                                                 </a>
                                                 <div class="mt-1 font-mono text-xs text-slate-500">
@@ -882,7 +882,7 @@
                         <div class="mt-3 flex flex-wrap items-center gap-2">
                             @forelse($activeKol->socials as $socialAccount)
                                 <a
-                                    href="{{ $socialAccount->profile_url }}"
+                                    href="{{ $socialAccount->safe_profile_url ?? '#' }}"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     title="{{ ucfirst($socialAccount->platform) }} · {{ '@' . $socialAccount->username }}"
@@ -1018,7 +1018,7 @@
                                             @endif
                                             <div class="min-w-0">
                                                 <p class="text-xs font-bold uppercase tracking-wider text-slate-400">{{ $socialAccount->platform }}</p>
-                                                <a href="{{ $socialAccount->profile_url }}" target="_blank" rel="noopener noreferrer" class="block truncate font-mono text-sm font-bold text-primary hover:underline">
+                                                <a href="{{ $socialAccount->safe_profile_url ?? '#' }}" target="_blank" rel="noopener noreferrer" class="block truncate font-mono text-sm font-bold text-primary hover:underline">
                                                     {{ '@' . $socialAccount->username }} ↗
                                                 </a>
                                             </div>

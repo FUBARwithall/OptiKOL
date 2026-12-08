@@ -295,9 +295,9 @@
                                     <div class="flex items-center gap-2">
                                         <span class="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">{{ $social->platform }}</span>
                                         <span class="text-sm font-bold text-slate-900 truncate">{{ $social->username ?: '-' }}</span>
-                                        @if($social->profile_url)
+                                        @if($social->safe_profile_url)
                                             <a
-                                                href="{{ $social->profile_url }}"
+                                                href="{{ $social->safe_profile_url }}"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="text-xs font-semibold text-primary hover:underline shrink-0"

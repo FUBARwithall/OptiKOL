@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Scraper\ProfileScraperService;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +55,11 @@ class KolSocial extends Model
         $views = (float) $this->avg_views;
 
         return ($rate > 0 && $views > 0) ? round($rate / $views, 4) : null;
+    }
+
+    public function getSafeProfileUrlAttribute(): ?string
+    {
+        return ProfileScraperService::sanitizeExternalUrl($this->profile_url);
     }
 
     public function getMedianCpvAttribute(): ?float

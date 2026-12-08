@@ -179,7 +179,7 @@
         <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-wrap items-center gap-2">
                 @forelse($kol->socials as $social)
-                    <a href="{{ $social->profile_url }}" target="_blank" rel="noopener noreferrer" title="{{ ucfirst($social->platform) }} {{ '@' . $social->username }}" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 hover:border-primary/40 hover:bg-primary/5 hover:text-primary transition-colors">
+                    <a href="{{ $social->safe_profile_url ?? '#' }}" target="_blank" rel="noopener noreferrer" title="{{ ucfirst($social->platform) }} {{ '@' . $social->username }}" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 hover:border-primary/40 hover:bg-primary/5 hover:text-primary transition-colors">
                         <x-platform-icon platform="{{ $social->platform }}" class="h-3.5 w-3.5 {{ $social->platform === 'instagram' ? 'text-[#E4405F]' : ($social->platform === 'youtube' ? 'text-[#FF0000]' : 'text-slate-950') }}" />
                         {{ '@' . $social->username }}
                     </a>
@@ -290,7 +290,7 @@
                                                 <p class="text-xs font-bold uppercase tracking-wider text-slate-400">{{ $social->platform }}</p>
                                                 <span class="text-xs font-mono text-slate-400 uppercase font-semibold">· {{ str_replace('_', ' ', $social->tier ?? 'Nano') }}</span>
                                             </div>
-                                            <a href="{{ $social->profile_url }}" target="_blank" rel="noopener noreferrer" class="block truncate font-mono text-sm font-bold text-primary hover:underline">{{ '@' . $social->username }} ↗</a>
+                                            <a href="{{ $social->safe_profile_url ?? '#' }}" target="_blank" rel="noopener noreferrer" class="block truncate font-mono text-sm font-bold text-primary hover:underline">{{ '@' . $social->username }} ↗</a>
                                         </div>
                                     </div>
 
@@ -467,9 +467,9 @@
                                                                 #{{ $content->sample_rank }}
                                                             </span>
                                                             <div class="min-w-0 flex-1">
-                                                                @if($content->content_url)
+                                                                @if($content->safe_content_url)
                                                                     <a
-                                                                        href="{{ $content->content_url }}"
+                                                                        href="{{ $content->safe_content_url }}"
                                                                         target="_blank"
                                                                         rel="noopener noreferrer"
                                                                         title="{{ $content->title ?: 'Lihat video' }}"

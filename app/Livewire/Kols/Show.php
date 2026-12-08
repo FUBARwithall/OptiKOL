@@ -261,7 +261,7 @@ class Show extends Component
 
         $this->validate([
             'newPlatform' => ['required', 'string', \Illuminate\Validation\Rule::in($available)],
-            'newUsername' => 'required|string|max:100',
+            'newUsername' => ['required', 'string', 'max:64', 'regex:/^@?[A-Za-z0-9._-]+$/'],
             'newRateCard' => 'nullable|string|max:50',
         ]);
 

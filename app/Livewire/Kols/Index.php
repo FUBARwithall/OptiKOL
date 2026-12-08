@@ -187,7 +187,7 @@ class Index extends Component
             'email' => 'nullable|string|lowercase|email|max:255',
             'accounts' => 'required|array|min:1|max:3',
             'accounts.*.platform' => 'required|in:instagram,tiktok,youtube|distinct',
-            'accounts.*.username' => 'required|string|max:100',
+            'accounts.*.username' => ['required', 'string', 'max:64', 'regex:/^@?[A-Za-z0-9._-]+$/'],
             'phone' => 'nullable|string|max:30',
             'rate_card' => 'nullable|numeric|min:0',
             'manual_followers' => 'nullable|integer|min:0',

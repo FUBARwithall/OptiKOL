@@ -167,8 +167,38 @@ class ContentScraperService
     /**
      * @return ?array{actor: string, input: array<string, mixed>}
      */
+    public static function isAllowedPlatformUrl(string $platform, string $url): bool
+    {
+        $parts = parse_url(trim($url));
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+
+        if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
+            return false;
+        }
+
+        $allowedHosts = match ($platform) {
+            'tiktok' => ['tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'],
+            'instagram' => ['instagram.com'],
+            'youtube' => ['youtube.com', 'youtu.be'],
+            default => [],
+        };
+
+        foreach ($allowedHosts as $allowed) {
+            if ($host === $allowed || str_ends_with($host, ".{$allowed}")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     protected function resolveActorConfig(string $platform, string $url): ?array
     {
+        if (! self::isAllowedPlatformUrl($platform, $url)) {
+            return null;
+        }
+
         return match ($platform) {
             'tiktok' => [
                 'actor' => 'clockworks~tiktok-scraper',

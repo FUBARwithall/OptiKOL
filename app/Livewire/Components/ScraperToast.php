@@ -8,17 +8,22 @@ use App\Models\ScrapeRun;
 use App\Services\Scraper\ProfileScraperService;
 use App\Services\Scraper\ScrapeDispatcher;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class ScraperToast extends Component
 {
+    #[Locked]
     public ?array $job = null;
 
+    #[Locked]
     public int $elapsed = 0;
 
     /** @var array<int, string> */
+    #[Locked]
     public array $runIds = [];
 
+    #[Locked]
     public ?string $contentId = null;
 
     protected $listeners = [
@@ -30,7 +35,7 @@ class ScraperToast extends Component
 
     public function mount(): void
     {
-        if (! Auth::check()) {
+        if (! $this->canManageScraping()) {
             return;
         }
 
@@ -45,16 +50,20 @@ class ScraperToast extends Component
             $this->hydrateJobFromRuns();
             return;
         }
+    }
 
-        $activeContent = Content::query()
-            ->where('scrape_status', 'in_progress')
-            ->latest('updated_at')
-            ->first();
+    protected function canManageScraping(): bool
+    {
+        $user = Auth::user();
 
-        if ($activeContent) {
-            $this->contentId = $activeContent->id;
-            $this->hydrateJobFromContent();
-        }
+        return $user !== null
+            && in_array($user->role, ['admin', 'kol_specialist'], true)
+            && $user->approval_status === 'approved';
+    }
+
+    protected function ensureCanManageScraping(): void
+    {
+        abort_unless($this->canManageScraping(), 403);
     }
 
     /**
@@ -63,7 +72,7 @@ class ScraperToast extends Component
      */
     public function startJob(string $kolId, ?string $socialId = null): void
     {
-        abort_unless(Auth::check(), 403);
+        $this->ensureCanManageScraping();
 
         $kol = Kol::with('socials')->find($kolId);
 
@@ -85,14 +94,13 @@ class ScraperToast extends Component
      */
     public function attachRuns(array $runIds): void
     {
-        if (! Auth::check()) {
-            return;
-        }
+        $this->ensureCanManageScraping();
 
+        $user = Auth::user();
         $this->contentId = null;
         $this->runIds = ScrapeRun::query()
             ->whereIn('id', $runIds)
-            ->where('requested_by', Auth::id())
+            ->when($user?->role !== 'admin', fn ($q) => $q->where('requested_by', Auth::id()))
             ->pluck('id')
             ->all();
 
@@ -101,9 +109,7 @@ class ScraperToast extends Component
 
     public function attachContent(string $contentId): void
     {
-        if (! Auth::check()) {
-            return;
-        }
+        $this->ensureCanManageScraping();
 
         $this->runIds = [];
         $this->contentId = $contentId;
@@ -112,7 +118,7 @@ class ScraperToast extends Component
 
     public function pollProgress(): void
     {
-        if (($this->job['status'] ?? null) !== 'running') {
+        if (! $this->canManageScraping() || ($this->job['status'] ?? null) !== 'running') {
             return;
         }
 
@@ -145,7 +151,7 @@ class ScraperToast extends Component
 
     public function cancelJob(): void
     {
-        abort_unless(Auth::check(), 403);
+        $this->ensureCanManageScraping();
 
         if ($this->contentId) {
             $content = Content::with('campaignKol.kol')->find($this->contentId);
@@ -234,7 +240,7 @@ class ScraperToast extends Component
      */
     public function retryFailed(): void
     {
-        abort_unless(Auth::check(), 403);
+        $this->ensureCanManageScraping();
 
         $kolId = $this->job['kol_id'] ?? null;
         $socialIds = $this->job['failed_social_ids'] ?? [];
@@ -276,8 +282,10 @@ class ScraperToast extends Component
             return;
         }
 
+        $user = Auth::user();
         $runs = ScrapeRun::with('social.kol')
             ->whereIn('id', $this->runIds)
+            ->when($user?->role !== 'admin', fn ($q) => $q->where('requested_by', Auth::id()))
             ->get();
 
         if ($runs->isEmpty()) {

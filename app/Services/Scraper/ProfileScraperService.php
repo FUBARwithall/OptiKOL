@@ -70,9 +70,38 @@ class ProfileScraperService
     /**
      * Start an Apify actor run asynchronously (returns immediately with runId).
      */
+    public static function sanitizeExternalUrl(?string $url): ?string
+    {
+        if (! is_string($url)) {
+            return null;
+        }
+
+        $trimmed = trim($url);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $parts = parse_url($trimmed);
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+
+        if (! in_array($scheme, ['http', 'https'], true) || empty($parts['host'])) {
+            return null;
+        }
+
+        return $trimmed;
+    }
+
     public function startActorRun(string $platform, string $username): array
     {
         $cleanUsername = ltrim(trim($username), '@');
+
+        if (! preg_match('/^[A-Za-z0-9._-]{1,64}$/', $cleanUsername)) {
+            return [
+                'success' => false,
+                'message' => 'Username sosial tidak valid untuk scraping.',
+            ];
+        }
+
         $token = $this->resolveToken();
 
         if (! $token) {
@@ -473,9 +502,11 @@ class ProfileScraperService
             : null;
         $cpmStatus = $avgCpm !== null ? Kol::determineCpmStatus($avgCpm) : null;
 
-        DB::transaction(function () use ($social, $metrics, $followerCount, $avgCpm, $medianCpm, $cpmStatus) {
+        $safeProfileUrl = self::sanitizeExternalUrl($metrics['profile_url'] ?? null) ?? $social->profile_url;
+
+        DB::transaction(function () use ($social, $metrics, $followerCount, $avgCpm, $medianCpm, $cpmStatus, $safeProfileUrl) {
             $social->update([
-                'profile_url'           => $metrics['profile_url'] ?? $social->profile_url,
+                'profile_url'           => $safeProfileUrl,
                 'follower_count'        => $followerCount,
                 'tier'                  => Kol::determineTier($followerCount),
                 'avg_views'             => $metrics['avg_views'],
@@ -534,7 +565,7 @@ class ProfileScraperService
                 ],
                 [
                     'external_id'    => $video['external_id'] ?? $video['id'] ?? null,
-                    'content_url'    => $video['content_url'] ?? $video['url'] ?? null,
+                    'content_url'    => self::sanitizeExternalUrl($video['content_url'] ?? $video['url'] ?? null),
                     'content_type'   => $video['content_type'] ?? 'video',
                     'title'          => $video['title'] ?? null,
                     'published_at'   => $video['published_at'] ?? null,

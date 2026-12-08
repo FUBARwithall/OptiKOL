@@ -8,6 +8,7 @@ use App\Models\KolSocial;
 use App\Models\ScrapeRun;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
 
 class ScrapeDispatcher
 {
@@ -46,6 +47,17 @@ class ScrapeDispatcher
                 'error' => 'Run scraping kedaluwarsa (lebih dari '.self::STALE_AFTER_MINUTES.' menit).',
                 'finished_at' => now(),
             ]);
+        }
+
+        if ($requestedBy !== null) {
+            $rateKey = "scrape-dispatch:{$requestedBy}";
+
+            if (RateLimiter::tooManyAttempts($rateKey, 15)) {
+                $seconds = RateLimiter::availableIn($rateKey);
+                throw new \RuntimeException("Terlalu banyak permintaan scraping. Coba lagi dalam {$seconds} detik.");
+            }
+
+            RateLimiter::hit($rateKey, 60);
         }
 
         try {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Scraper\ProfileScraperService;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,11 @@ class KolSocialContent extends Model
     public function social(): BelongsTo
     {
         return $this->belongsTo(KolSocial::class, 'kol_social_id');
+    }
+
+    public function getSafeContentUrlAttribute(): ?string
+    {
+        return ProfileScraperService::sanitizeExternalUrl($this->content_url);
     }
 
     public function getSavesAttribute(): int
