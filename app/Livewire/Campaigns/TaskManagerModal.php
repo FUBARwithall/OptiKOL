@@ -25,7 +25,6 @@ class TaskManagerModal extends Component
     public ?string $campaignEndDate = null;
     public bool $isCampaignLocked = false;
     public array $availablePlatforms = ['tiktok', 'instagram', 'youtube'];
-    public bool $syncAgreedRate = true;
 
     /** @var array<int, array<string, mixed>> */
     public array $taskRows = [];
@@ -92,7 +91,6 @@ class TaskManagerModal extends Component
             ]];
         }
 
-        $this->syncAgreedRate = true;
         $this->showModal = true;
     }
 
@@ -151,7 +149,14 @@ class TaskManagerModal extends Component
 
     public function splitBudgetEvenly(): void
     {
-        $count = count($this->taskRows);
+        $activeIndexes = [];
+        foreach ($this->taskRows as $i => $row) {
+            if (($row['status'] ?? 'pending_draft') !== 'cancelled') {
+                $activeIndexes[] = $i;
+            }
+        }
+
+        $count = count($activeIndexes);
         if ($count === 0 || $this->agreedRate <= 0) {
             return;
         }
@@ -159,11 +164,10 @@ class TaskManagerModal extends Component
         $base = floor($this->agreedRate / $count);
         $remainder = $this->agreedRate - ($base * $count);
 
-        foreach ($this->taskRows as $i => &$row) {
-            $amount = $base + ($i === 0 ? $remainder : 0);
-            $row['budget'] = number_format($amount, 0, ',', '.');
+        foreach ($activeIndexes as $pos => $rowIndex) {
+            $amount = $base + ($pos === 0 ? $remainder : 0);
+            $this->taskRows[$rowIndex]['budget'] = number_format($amount, 0, ',', '.');
         }
-        unset($row);
     }
 
     public function saveTasks(): void
@@ -173,7 +177,7 @@ class TaskManagerModal extends Component
         }
 
         $deal = CampaignKol::with(['kol', 'campaign'])->findOrFail($this->dealId);
-        $result = app(CampaignTaskService::class)->syncTasksForDeal($deal, $this->taskRows, $this->syncAgreedRate);
+        $result = app(CampaignTaskService::class)->syncTasksForDeal($deal, $this->taskRows, false);
 
         if (! $result['success']) {
             $this->error($result['message']);
@@ -215,11 +219,13 @@ class TaskManagerModal extends Component
 
     public function render()
     {
-        $totalTaskBudget = collect($this->taskRows)->sum(function ($row) {
-            $clean = preg_replace('/[^\d]/', '', (string) ($row['budget'] ?? '0'));
+        $totalTaskBudget = collect($this->taskRows)
+            ->filter(fn ($row) => ($row['status'] ?? 'pending_draft') !== 'cancelled')
+            ->sum(function ($row) {
+                $clean = preg_replace('/[^\d]/', '', (string) ($row['budget'] ?? '0'));
 
-            return $clean !== '' ? (float) $clean : 0.0;
-        });
+                return $clean !== '' ? (float) $clean : 0.0;
+            });
 
         return view('livewire.campaigns.task-manager-modal', [
             'totalTaskBudget' => $totalTaskBudget,

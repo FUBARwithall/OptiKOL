@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Videos;
 
+use App\Jobs\ScrapeContentJob;
 use App\Models\Campaign;
 use App\Models\CampaignKol;
 use App\Models\CampaignTask;
 use App\Models\Content;
+use App\Models\ContentMetric;
 use App\Models\User;
 use App\Models\VideoReview;
 use App\Models\VideoSubmission;
@@ -22,7 +24,13 @@ class ReviewIndex extends Component
 
     public string $search = '';
     public string $statusFilter = 'all';
+    public string $platformFilter = 'all';
     public string $submissionTypeFilter = 'all';
+
+    protected $listeners = [
+        'content-scraped' => '$refresh',
+        'scraper-status-updated' => '$refresh',
+    ];
 
     // Detail Drawer & Review state
     public bool $showReviewDrawer = false;
@@ -35,6 +43,8 @@ class ReviewIndex extends Component
 
     // Modal Submit Draft Baru
     public bool $showSubmitModal = false;
+    public bool $submitContextLocked = false;
+    public string $submitContextLabel = '';
     public string $submitCampaignKolId = '';
     public string $submitCampaignTaskId = '';
     public string $submitSubmissionType = 'draft';
@@ -44,6 +54,8 @@ class ReviewIndex extends Component
     // Modal Publish Content
     public bool $showPublishModal = false;
     public string $publishSubmissionId = '';
+    public string $publishTaskId = '';
+    public string $publishContextLabel = '';
     public string $publishPlatform = 'tiktok';
     public string $publishLiveUrl = '';
     public string $publishDate = '';
@@ -56,11 +68,17 @@ class ReviewIndex extends Component
     protected $queryString = [
         'search' => ['except' => ''],
         'statusFilter' => ['except' => 'all'],
+        'platformFilter' => ['except' => 'all'],
     ];
 
     public function mount(): void
     {
         $this->publishDate = now()->format('Y-m-d');
+    }
+
+    public function updatingPlatformFilter(): void
+    {
+        $this->resetPage();
     }
 
     public function updatingSearch(): void
@@ -108,9 +126,12 @@ class ReviewIndex extends Component
             return;
         }
 
+        $reviewerId = Auth::id();
+        abort_unless($reviewerId !== null, 403);
+
         VideoReview::create([
             'video_submission_id' => $this->selectedSubmissionId,
-            'reviewer_id' => Auth::id() ?? User::first()->id,
+            'reviewer_id' => $reviewerId,
             'timestamp_marker' => $this->newTimestamp ?: null,
             'feedback_type' => $this->newFeedbackType,
             'notes' => $this->newNotes,
@@ -126,16 +147,6 @@ class ReviewIndex extends Component
 
         $this->resetReviewForm();
         $this->success('Catatan review berhasil ditambahkan.');
-    }
-
-    public function toggleResolve(string $reviewId): void
-    {
-        $review = VideoReview::find($reviewId);
-        if ($review) {
-            $review->update(['is_resolved' => ! $review->is_resolved]);
-            $statusText = $review->is_resolved ? 'Catatan ditandai selesai.' : 'Catatan dibuka kembali.';
-            $this->success($statusText);
-        }
     }
 
     public function updateSubmissionStatus(string $status): void
@@ -169,6 +180,8 @@ class ReviewIndex extends Component
     public function openSubmitModal(): void
     {
         $this->reset(['submitCampaignKolId', 'submitCampaignTaskId', 'submitSubmissionType', 'submitVideoUrl', 'submitCaptionDraft']);
+        $this->submitContextLocked = false;
+        $this->submitContextLabel = '';
         $this->submitSubmissionType = 'draft';
         $this->showSubmitModal = true;
     }
@@ -179,7 +192,7 @@ class ReviewIndex extends Component
             'submitCampaignKolId' => 'required|exists:campaign_kol,id',
             'submitCampaignTaskId' => 'nullable|uuid|exists:campaign_tasks,id',
             'submitSubmissionType' => 'required|in:draft,published',
-            'submitVideoUrl' => 'required|url',
+            'submitVideoUrl' => 'required|url:http,https|max:1000',
             'submitCaptionDraft' => 'nullable|string|max:2000',
         ]);
 
@@ -197,10 +210,13 @@ class ReviewIndex extends Component
         $taskService = app(CampaignTaskService::class);
         $nextVersion = $taskService->nextVersionFor($this->submitCampaignKolId, $taskId);
 
+        $submitterId = Auth::id();
+        abort_unless($submitterId !== null, 403);
+
         $sub = VideoSubmission::create([
             'campaign_kol_id' => $this->submitCampaignKolId,
             'campaign_task_id' => $taskId,
-            'submitted_by' => Auth::id() ?? User::first()->id,
+            'submitted_by' => $submitterId,
             'submission_type' => $this->submitSubmissionType,
             'video_url' => $this->submitVideoUrl,
             'caption_draft' => $this->submitCaptionDraft,
@@ -217,52 +233,141 @@ class ReviewIndex extends Component
     public function openPublishModal(string $submissionId): void
     {
         $this->publishSubmissionId = $submissionId;
-        $sub = VideoSubmission::with('campaignKol.kol.socials')->find($submissionId);
-        $this->publishPlatform = $sub?->campaignKol?->kol?->socials?->first()?->platform ?? 'tiktok';
+        $sub = VideoSubmission::with(['campaignKol.kol.socials', 'campaignKol.campaign', 'campaignTask'])->find($submissionId);
+        $this->publishTaskId = (string) ($sub?->campaign_task_id ?? '');
+        $this->publishPlatform = $sub?->campaignTask?->platform
+            ?: ($sub?->campaignKol?->kol?->socials?->first()?->platform ?? 'tiktok');
+        $this->publishContextLabel = collect([
+            $sub?->campaignTask ? ('VT #' . $sub->campaignTask->task_number . ' · ' . $sub->campaignTask->title) : null,
+            $sub?->campaignKol?->kol?->name,
+            $sub?->campaignKol?->campaign?->name,
+            strtoupper($this->publishPlatform),
+        ])->filter()->join(' · ');
         $this->publishLiveUrl = '';
         $this->publishDate = now()->format('Y-m-d');
         $this->showPublishModal = true;
     }
 
+    public function openPublishModalForTask(string $taskId): void
+    {
+        $task = CampaignTask::with([
+            'campaignKol.kol.socials',
+            'campaignKol.campaign',
+            'submissions' => fn ($q) => $q->latest('version'),
+        ])->findOrFail($taskId);
+
+        $latestSub = $task->submissions->first();
+        $this->publishTaskId = $task->id;
+        $this->publishSubmissionId = (string) ($latestSub?->id ?? '');
+        $this->publishPlatform = $task->platform
+            ?: ($task->campaignKol?->kol?->socials?->first()?->platform ?? 'tiktok');
+        $this->publishContextLabel = collect([
+            'VT #' . $task->task_number . ' · ' . $task->title,
+            $task->campaignKol?->kol?->name,
+            $task->campaignKol?->campaign?->name,
+            strtoupper($this->publishPlatform),
+        ])->filter()->join(' · ');
+        $this->publishLiveUrl = '';
+        $this->publishDate = now()->format('Y-m-d');
+        $this->showPublishModal = true;
+    }
+
+    public function openSubmitModalForTask(string $taskId): void
+    {
+        $task = CampaignTask::with(['campaignKol.kol', 'campaignKol.campaign'])->findOrFail($taskId);
+        $this->submitContextLocked = true;
+        $this->submitContextLabel = collect([
+            'VT #' . $task->task_number . ' · ' . $task->title,
+            $task->campaignKol?->kol?->name,
+            $task->campaignKol?->campaign?->name,
+            strtoupper($task->platform),
+        ])->filter()->join(' · ');
+        $this->submitCampaignKolId = $task->campaign_kol_id;
+        $this->submitCampaignTaskId = $task->id;
+        $this->submitSubmissionType = 'draft';
+        $this->submitVideoUrl = '';
+        $this->submitCaptionDraft = '';
+        $this->showSubmitModal = true;
+    }
+
     public function confirmPublish(): void
     {
         $this->validate([
-            'publishSubmissionId' => 'required|exists:video_submissions,id',
             'publishPlatform' => 'required|in:tiktok,instagram,youtube',
             'publishLiveUrl' => 'required|url',
-            'publishDate' => 'required|date',
         ]);
 
-        $sub = VideoSubmission::find($this->publishSubmissionId);
-        if (! $sub) {
+        $effectivePublishDate = $this->publishDate !== '' ? $this->publishDate : now()->toDateString();
+
+        $sub = $this->publishSubmissionId !== '' ? VideoSubmission::find($this->publishSubmissionId) : null;
+        $task = $this->publishTaskId !== '' ? CampaignTask::find($this->publishTaskId) : null;
+
+        if (! $sub && ! $task) {
+            $this->error('Pilih draft atau task konten terlebih dahulu.');
             return;
         }
 
-        $sub->update([
-            'status' => 'published',
-            'live_content_url' => $this->publishLiveUrl,
-        ]);
+        if ($sub) {
+            $sub->update([
+                'status' => 'published',
+                'live_content_url' => $this->publishLiveUrl,
+            ]);
+        } else {
+            $taskService = app(CampaignTaskService::class);
+            $nextVersion = $taskService->nextVersionFor($task->campaign_kol_id, $task->id);
+            $sub = VideoSubmission::create([
+                'campaign_kol_id' => $task->campaign_kol_id,
+                'campaign_task_id' => $task->id,
+                'submitted_by' => Auth::id() ?? User::first()?->id,
+                'submission_type' => 'published',
+                'video_url' => $this->publishLiveUrl,
+                'live_content_url' => $this->publishLiveUrl,
+                'version' => $nextVersion,
+                'status' => 'published',
+            ]);
+        }
 
         app(CampaignTaskService::class)->syncTaskStatusFromSubmission($sub);
 
-        // Buat atau hubungkan entitas Content untuk tracking otomatis H+7
         Content::create([
             'campaign_kol_id' => $sub->campaign_kol_id,
             'campaign_task_id' => $sub->campaign_task_id,
             'video_submission_id' => $sub->id,
             'platform' => $this->publishPlatform,
             'content_url' => $this->publishLiveUrl,
-            'published_at' => $this->publishDate,
-            'scrape_due_at' => \Carbon\Carbon::parse($this->publishDate)->addDays(7),
+            'published_at' => $effectivePublishDate,
+            'scrape_due_at' => \Carbon\Carbon::parse($effectivePublishDate)->addDays(7),
             'scrape_status' => 'pending',
         ]);
 
         $this->showPublishModal = false;
+        $this->publishSubmissionId = '';
+        $this->publishTaskId = '';
         if ($this->showReviewDrawer) {
             $this->showReviewDrawer = false;
         }
 
         $this->success('Video berhasil ditandai LIVE! Jadwal scraping H+7 telah otomatis diagendakan.');
+    }
+
+    public function triggerScrape(string $contentId): void
+    {
+        if (! app(\App\Services\Scraper\ProfileScraperService::class)->hasConfiguredToken()) {
+            $this->error('Token Apify belum dikonfigurasi. Silakan isi di menu Pengaturan API.');
+            return;
+        }
+
+        $content = Content::with('campaignKol.kol')->find($contentId);
+        if (! $content) {
+            $this->error('Konten tidak ditemukan.');
+            return;
+        }
+
+        $content->update(['scrape_status' => 'in_progress']);
+        ScrapeContentJob::dispatch($content->id);
+
+        $this->dispatch('content-scrape-started', contentId: $content->id);
+        $this->info("Scraping H+7 {$content->platform} berjalan di latar belakang...");
     }
 
     public function confirmDeleteSubmission(string $submissionId): void
@@ -294,20 +399,28 @@ class ReviewIndex extends Component
 
     public function render()
     {
-        $query = VideoSubmission::query()
-            ->with(['campaignKol.campaign', 'campaignKol.kol', 'campaignTask', 'submitter', 'reviews'])
+        // Unified Individual Task list (Draft + Live + H+7 Scrape status in one table)
+        $tasksQuery = CampaignTask::query()
+            ->with([
+                'campaignKol.campaign',
+                'campaignKol.kol',
+                'submissions' => fn ($q) => $q->latest('version'),
+                'contents' => fn ($q) => $q->with('metrics')->latest('published_at'),
+            ])
+            ->where('status', '!=', 'cancelled')
+            ->whereHas('campaignKol', fn ($q) => $q->whereNotIn('deal_status', ['rejected']))
             ->when($this->search, function (Builder $q) {
                 $q->where(function ($sub) {
-                    $sub->whereHas('campaignKol.kol', fn($k) => $k->where('name', 'ilike', "%{$this->search}%")->orWhere('username', 'ilike', "%{$this->search}%"))
-                        ->orWhereHas('campaignKol.campaign', fn($c) => $c->where('name', 'ilike', "%{$this->search}%"))
-                        ->orWhere('caption_draft', 'ilike', "%{$this->search}%");
+                    $sub->where('title', 'ilike', "%{$this->search}%")
+                        ->orWhereHas('campaignKol.kol', fn ($k) => $k->where('name', 'ilike', "%{$this->search}%")->orWhere('username', 'ilike', "%{$this->search}%"))
+                        ->orWhereHas('campaignKol.campaign', fn ($c) => $c->where('name', 'ilike', "%{$this->search}%"));
                 });
             })
-            ->when($this->statusFilter !== 'all', fn($q) => $q->where('status', $this->statusFilter))
-            ->when($this->submissionTypeFilter !== 'all', fn($q) => $q->where('submission_type', $this->submissionTypeFilter))
-            ->latest();
+            ->when($this->platformFilter !== 'all', fn (Builder $q) => $q->where('platform', $this->platformFilter))
+            ->when($this->statusFilter !== 'all', fn (Builder $q) => $q->where('status', $this->statusFilter))
+            ->latest('updated_at');
 
-        $submissions = $query->paginate(10);
+        $tasks = $tasksQuery->paginate(12);
 
         // Selected submission for drawer
         $activeSubmission = $this->selectedSubmissionId
@@ -317,12 +430,13 @@ class ReviewIndex extends Component
 
         $activeEmbed = $this->resolveEmbedConfig($activeSubmission?->video_url);
 
-        // KPI Counts
-        $totalSubmissions = VideoSubmission::count();
-        $pendingReviews = VideoSubmission::where('status', 'pending_review')->count();
-        $revisionRequests = VideoSubmission::where('status', 'revision_requested')->count();
-        $approvedCount = VideoSubmission::where('status', 'approved')->count();
-        $publishedCount = VideoSubmission::where('status', 'published')->count();
+        // Unified KPI Counts
+        $totalTasks = CampaignTask::where('status', '!=', 'cancelled')->count();
+        $pendingReviews = CampaignTask::where('status', 'in_review')->count();
+        $revisionRequests = CampaignTask::where('status', 'revision_requested')->count();
+        $publishedCount = CampaignTask::whereIn('status', ['published', 'completed'])->count();
+        $pendingScrapes = Content::whereIn('scrape_status', ['pending', 'scheduled'])->count();
+        $totalViewsTracked = (int) ContentMetric::sum('views');
 
         // Data CampaignKol untuk modal submit draft baru
         $availableDeals = CampaignKol::with(['kol', 'campaign', 'tasks'])->latest()->get();
@@ -334,14 +448,15 @@ class ReviewIndex extends Component
             : collect();
 
         return view('livewire.videos.review-index', [
-            'submissions' => $submissions,
+            'tasks' => $tasks,
             'activeSubmission' => $activeSubmission,
             'activeEmbed' => $activeEmbed,
-            'totalSubmissions' => $totalSubmissions,
+            'totalTasks' => $totalTasks,
             'pendingReviews' => $pendingReviews,
             'revisionRequests' => $revisionRequests,
-            'approvedCount' => $approvedCount,
             'publishedCount' => $publishedCount,
+            'pendingScrapes' => $pendingScrapes,
+            'totalViewsTracked' => $totalViewsTracked,
             'availableDeals' => $availableDeals,
             'availableTasksForDeal' => $availableTasksForDeal,
         ])->layout('layouts.app');

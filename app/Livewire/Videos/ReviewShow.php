@@ -2,12 +2,9 @@
 
 namespace App\Livewire\Videos;
 
-use App\Models\Content;
-use App\Models\User;
 use App\Models\VideoReview;
 use App\Models\VideoSubmission;
 use App\Services\CampaignTaskService;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Mary\Traits\Toast;
@@ -23,12 +20,6 @@ class ReviewShow extends Component
     public string $newFeedbackType = 'fix';
     public string $newNotes = '';
 
-    // Modal Publish Content
-    public bool $showPublishModal = false;
-    public string $publishPlatform = 'tiktok';
-    public string $publishLiveUrl = '';
-    public string $publishDate = '';
-
     // Delete confirmation modals
     public bool $showDeleteReviewModal = false;
     public ?string $deletingReviewId = null;
@@ -37,7 +28,6 @@ class ReviewShow extends Component
     public function mount(string $submissionId): void
     {
         $this->submissionId = $submissionId;
-        $this->publishDate = now()->format('Y-m-d');
     }
 
     public function addReviewNote(): void
@@ -70,15 +60,6 @@ class ReviewShow extends Component
         $this->success('Catatan review berhasil ditambahkan.');
     }
 
-    public function toggleResolve(string $reviewId): void
-    {
-        $review = VideoReview::where('video_submission_id', $this->submissionId)->find($reviewId);
-        if ($review) {
-            $review->update(['is_resolved' => ! $review->is_resolved]);
-            $this->success($review->is_resolved ? 'Catatan ditandai selesai.' : 'Catatan dibuka kembali.');
-        }
-    }
-
     public function updateSubmissionStatus(string $status): void
     {
         if (! in_array($status, ['pending_review', 'revision_requested', 'approved', 'published'], true)) {
@@ -86,55 +67,9 @@ class ReviewShow extends Component
         }
 
         $sub = VideoSubmission::findOrFail($this->submissionId);
-
-        if ($status === 'approved' && $sub->reviews()->where('is_resolved', false)->exists()) {
-            $this->error('Selesaikan (centang) semua catatan revisi terlebih dahulu sebelum menyetujui draft.');
-            return;
-        }
-
         $sub->update(['status' => $status]);
         app(CampaignTaskService::class)->syncTaskStatusFromSubmission($sub);
         $this->success('Status draft berhasil diubah menjadi: ' . strtoupper(str_replace('_', ' ', $status)));
-    }
-
-    public function openPublishModal(): void
-    {
-        $sub = VideoSubmission::with('campaignKol.kol.socials')->findOrFail($this->submissionId);
-        $this->publishPlatform = $sub->campaignKol?->kol?->socials?->first()?->platform ?? 'tiktok';
-        $this->publishLiveUrl = '';
-        $this->publishDate = now()->format('Y-m-d');
-        $this->showPublishModal = true;
-    }
-
-    public function confirmPublish(): void
-    {
-        $this->validate([
-            'publishPlatform' => 'required|in:tiktok,instagram,youtube',
-            'publishLiveUrl' => 'required|url',
-            'publishDate' => 'required|date',
-        ]);
-
-        $sub = VideoSubmission::findOrFail($this->submissionId);
-        $sub->update([
-            'status' => 'published',
-            'live_content_url' => $this->publishLiveUrl,
-        ]);
-
-        app(CampaignTaskService::class)->syncTaskStatusFromSubmission($sub);
-
-        Content::create([
-            'campaign_kol_id' => $sub->campaign_kol_id,
-            'campaign_task_id' => $sub->campaign_task_id,
-            'video_submission_id' => $sub->id,
-            'platform' => $this->publishPlatform,
-            'content_url' => $this->publishLiveUrl,
-            'published_at' => $this->publishDate,
-            'scrape_due_at' => Carbon::parse($this->publishDate)->addDays(7),
-            'scrape_status' => 'pending',
-        ]);
-
-        $this->showPublishModal = false;
-        $this->success('Video berhasil ditandai LIVE! Jadwal scraping H+7 telah otomatis diagendakan.');
     }
 
     public function confirmDeleteReview(string $reviewId): void
@@ -192,12 +127,20 @@ class ReviewShow extends Component
         ])->findOrFail($this->submissionId);
 
         $embed = ReviewIndex::resolveEmbedConfig($submission->video_url);
-        $unresolvedCount = $submission->reviews->where('is_resolved', false)->count();
+
+        $versions = VideoSubmission::query()
+            ->when(
+                $submission->campaign_task_id,
+                fn ($q) => $q->where('campaign_task_id', $submission->campaign_task_id),
+                fn ($q) => $q->where('campaign_kol_id', $submission->campaign_kol_id)
+            )
+            ->orderByDesc('version')
+            ->get(['id', 'version', 'status']);
 
         return view('livewire.videos.review-show', [
             'submission' => $submission,
             'embed' => $embed,
-            'unresolvedCount' => $unresolvedCount,
+            'versions' => $versions,
             'canAddRevision' => $submission->status === 'revision_requested',
         ])->layout('layouts.app');
     }

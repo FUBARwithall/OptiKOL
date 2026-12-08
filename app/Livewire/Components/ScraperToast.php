@@ -314,12 +314,15 @@ class ScraperToast extends Component
 
         $startedAt = (int) $runs->min(fn (ScrapeRun $run) => ($run->created_at ?? now())->timestamp);
 
+        $targetPlatform = $activeSocial?->platform ?? $latest?->social?->platform;
+        $targetUsername = $activeSocial?->username ?? $latest?->social?->username;
+
         $this->job = [
             'status' => $status,
             'kol_id' => $latest?->social?->kol_id,
             'kol_name' => $latest?->social?->kol?->name ?? 'KOL',
-            'platform' => $activeSocial?->platform ?? $latest?->social?->platform,
-            'username' => $activeSocial?->username ?? $latest?->social?->username,
+            'platform' => $targetPlatform,
+            'username' => $targetUsername,
             'total' => $runs->count(),
             'completed' => $succeeded,
             'failed' => $failed + $aborted,
@@ -329,8 +332,8 @@ class ScraperToast extends Component
                 $succeeded,
                 $failed + $aborted,
                 $runs->count(),
-                $activeSocial?->platform,
-                $activeSocial?->username,
+                $targetPlatform,
+                $targetUsername,
             ),
             'started_at' => $startedAt,
         ];
@@ -406,9 +409,14 @@ class ScraperToast extends Component
         }
 
         if ($status === 'completed') {
-            return $total > 1
-                ? "{$succeeded} akun berhasil diperbarui."
-                : 'Data @'.($username ?? '').' berhasil diperbarui.';
+            if ($total > 1) {
+                return "{$succeeded} akun berhasil diperbarui.";
+            }
+
+            $cleanUser = ltrim(trim((string) $username), '@');
+            return $cleanUser !== ''
+                ? "Data @{$cleanUser} berhasil diperbarui."
+                : 'Data profil berhasil diperbarui.';
         }
 
         return $total > 1

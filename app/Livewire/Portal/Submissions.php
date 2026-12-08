@@ -145,7 +145,7 @@ class Submissions extends Component
             'submitCampaignKolId' => 'required|uuid',
             'submitCampaignTaskId' => 'nullable|uuid',
             'submitSubmissionType' => 'required|in:draft,published',
-            'submitVideoUrl' => 'required|url|max:1000',
+            'submitVideoUrl' => 'required|url:http,https|max:1000',
             'submitCaptionDraft' => 'nullable|string|max:2000',
         ];
 
@@ -220,7 +220,7 @@ class Submissions extends Component
         $this->reset(['submitCampaignKolId', 'submitCampaignTaskId', 'submitVideoUrl', 'submitCaptionDraft']);
         $this->success($isPublished
             ? 'Tautan konten live berhasil dikirim dan masuk jadwal tracking H+7.'
-            : 'Video draft berhasil dikirim ke tim Torch untuk direview.');
+            : 'Video draft berhasil dikirim ke tim internal untuk direview.');
     }
 
     public function openPublishModal(string $submissionId): void
@@ -241,7 +241,7 @@ class Submissions extends Component
         }
 
         $this->publishSubmissionId = $sub->id;
-        $this->publishCampaignLabel = ($sub->campaignKol?->campaign?->name ?? 'Kampanye Torch') . ' · Draft v' . $sub->version;
+        $this->publishCampaignLabel = ($sub->campaignKol?->campaign?->name ?? 'Kampanye') . ' · Draft v' . $sub->version;
         $this->publishPlatform = $sub->campaignKol?->kol?->socials?->first()?->platform ?? 'tiktok';
         $this->publishLiveUrl = (string) ($sub->live_content_url ?? '');
         $this->publishDate = now()->format('Y-m-d');
@@ -259,7 +259,7 @@ class Submissions extends Component
         $this->validate([
             'publishSubmissionId' => 'required|uuid',
             'publishPlatform' => 'required|in:tiktok,instagram,youtube',
-            'publishLiveUrl' => 'required|url|max:1000',
+            'publishLiveUrl' => 'required|url:http,https|max:1000',
             'publishDate' => 'required|date',
         ], [
             'publishLiveUrl.required' => 'Tautan postingan live wajib diisi.',

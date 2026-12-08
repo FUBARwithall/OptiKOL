@@ -3,13 +3,15 @@
 namespace App\Livewire\Products;
 
 use App\Models\Product;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Mary\Traits\Toast;
 
 class Index extends Component
 {
-    use WithPagination, Toast;
+    use WithPagination, WithFileUploads, Toast;
 
     public string $search = '';
     public string $categoryFilter = '';
@@ -28,6 +30,9 @@ class Index extends Component
     public string $price = '';
     public string $description = '';
     public bool $is_active = true;
+    public $image = null;
+    public ?string $existingImageUrl = null;
+    public bool $removeExistingImage = false;
 
     // Delete modal
     public bool $showDeleteModal = false;
@@ -51,6 +56,7 @@ class Index extends Component
             'price' => 'nullable|numeric|min:0',
             'description' => 'nullable|string|max:1000',
             'is_active' => 'boolean',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ];
     }
 
@@ -91,6 +97,9 @@ class Index extends Component
         $this->price = $product->price !== null ? (string)(int)$product->price : '';
         $this->description = $product->description ?? '';
         $this->is_active = (bool) $product->is_active;
+        $this->image = null;
+        $this->existingImageUrl = $product->imageUrl();
+        $this->removeExistingImage = false;
 
         $this->isEditing = true;
         $this->showModal = true;
@@ -104,20 +113,40 @@ class Index extends Component
 
         if ($this->isEditing && $this->selectedId) {
             $product = Product::findOrFail($this->selectedId);
+            $imagePath = $product->image_path;
+
+            if ($this->removeExistingImage && $imagePath) {
+                if (Storage::disk('public')->exists($imagePath)) {
+                    Storage::disk('public')->delete($imagePath);
+                }
+                $imagePath = null;
+            }
+
+            if ($this->image) {
+                if ($imagePath && Storage::disk('public')->exists($imagePath)) {
+                    Storage::disk('public')->delete($imagePath);
+                }
+                $imagePath = $this->image->store('products', 'public');
+            }
+
             $product->update([
                 'name' => trim($this->name),
                 'category' => trim($this->category) ?: null,
                 'sku' => trim($this->sku) ?: null,
+                'image_path' => $imagePath,
                 'price' => $numericPrice,
                 'description' => trim($this->description) ?: null,
                 'is_active' => $this->is_active,
             ]);
             $this->success("Produk '{$product->name}' berhasil diperbarui.");
         } else {
+            $imagePath = $this->image ? $this->image->store('products', 'public') : null;
+
             Product::create([
                 'name' => trim($this->name),
                 'category' => trim($this->category) ?: null,
                 'sku' => trim($this->sku) ?: null,
+                'image_path' => $imagePath,
                 'price' => $numericPrice,
                 'description' => trim($this->description) ?: null,
                 'is_active' => $this->is_active,
@@ -146,11 +175,21 @@ class Index extends Component
         $this->showDeleteModal = true;
     }
 
+    public function removeImage(): void
+    {
+        $this->image = null;
+        $this->existingImageUrl = null;
+        $this->removeExistingImage = true;
+    }
+
     public function delete(): void
     {
         if ($this->deletingId) {
             $product = Product::findOrFail($this->deletingId);
             $name = $product->name;
+            if ($product->image_path && Storage::disk('public')->exists($product->image_path)) {
+                Storage::disk('public')->delete($product->image_path);
+            }
             $product->delete();
             $this->success("Produk '{$name}' berhasil dihapus.");
         }
@@ -162,7 +201,7 @@ class Index extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['name', 'category', 'sku', 'price', 'description', 'is_active', 'selectedId']);
+        $this->reset(['name', 'category', 'sku', 'price', 'description', 'is_active', 'selectedId', 'image', 'existingImageUrl', 'removeExistingImage']);
         $this->is_active = true;
         $this->resetValidation();
     }

@@ -21,14 +21,14 @@
     class="relative"
 >
     @if($label)
-        <label class="mb-1 block text-xs font-semibold text-slate-700">{{ $label }}</label>
+        <label class="mb-1 block text-sm font-semibold text-slate-700">{{ $label }}</label>
     @endif
 
     <!-- Trigger Button -->
     <button
         type="button"
         @click="open = !open"
-        class="flex min-h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-xs transition hover:border-slate-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+        class="flex min-h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-sm transition hover:border-slate-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
     >
         <div class="flex flex-wrap items-center gap-1 overflow-hidden">
             @php
@@ -39,15 +39,15 @@
                 <span class="text-slate-400">{{ $placeholder }}</span>
             @elseif($selectedItems->count() <= 2)
                 @foreach($selectedItems as $item)
-                    <span class="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                    <span class="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
                         {{ $item->name }}
                     </span>
                 @endforeach
             @else
-                <span class="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-bold text-primary">
+                <span class="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
                     {{ $selectedItems->count() }} dipilih
                 </span>
-                <span class="truncate text-[11px] text-slate-600">
+                <span class="truncate text-xs text-slate-600">
                     ({{ $selectedItems->pluck('name')->take(2)->implode(', ') }}...)
                 </span>
             @endif
@@ -77,7 +77,7 @@
                 type="text"
                 x-model="search"
                 placeholder="{{ $searchPlaceholder }}"
-                class="input input-bordered input-xs w-full pl-8 pr-7 text-xs"
+                class="input input-bordered input-xs w-full pl-8 pr-7 text-sm"
                 @keydown.escape="open = false"
             />
             <svg class="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor">
@@ -113,35 +113,35 @@
                     />
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-1.5">
-                            <span class="truncate text-xs font-medium text-slate-800 {{ $isChecked ? 'font-semibold text-primary' : '' }}">
+                            <span class="truncate text-sm font-medium text-slate-800 {{ $isChecked ? 'font-semibold text-primary' : '' }}">
                                 {{ $item->name }}
                             </span>
                             @if(!empty($item->category))
-                                <span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                                <span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500">
                                     {{ $item->category }}
                                 </span>
                             @endif
                         </div>
                         @if($showPrice && !empty($item->price))
-                            <p class="text-[11px] font-mono text-slate-500">
+                            <p class="text-xs font-mono text-slate-500">
                                 Rp {{ number_format((float) $item->price, 0, ',', '.') }}
                             </p>
                         @elseif(!empty($item->description))
-                            <p class="truncate text-[10px] text-slate-400">
+                            <p class="truncate text-xs text-slate-400">
                                 {{ $item->description }}
                             </p>
                         @endif
                     </div>
                 </label>
             @empty
-                <div class="py-3 text-center text-xs text-slate-400">
+                <div class="py-3 text-center text-sm text-slate-400">
                     Tidak ada data tersedia.
                 </div>
             @endforelse
         </div>
 
         <!-- Dropdown Footer -->
-        <div class="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+        <div class="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-xs text-slate-500">
             <span>{{ count($selected) }} terpilih</span>
             <button
                 type="button"

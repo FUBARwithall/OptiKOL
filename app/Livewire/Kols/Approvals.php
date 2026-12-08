@@ -47,8 +47,15 @@ class Approvals extends Component
         $this->resetPage();
     }
 
+    protected function ensureAdmin(): void
+    {
+        abort_unless(Auth::user()?->role === 'admin' && Auth::user()?->isApproved(), 403);
+    }
+
     public function openApproveModal(string $userId): void
     {
+        $this->ensureAdmin();
+
         $user = User::findOrFail($userId);
 
         $this->approvingUserId = $user->id;
@@ -67,6 +74,8 @@ class Approvals extends Component
 
     public function confirmApprove(): void
     {
+        $this->ensureAdmin();
+
         $this->validate([
             'approveRole' => 'required|in:kol_specialist,kol,admin',
             'approveKolId' => 'nullable|uuid|exists:kols,id',
@@ -88,11 +97,20 @@ class Approvals extends Component
             ]);
 
             if ($this->approveRole === 'kol' && $this->approveKolId !== '') {
-                Kol::where('id', $this->approveKolId)
+                $kol = Kol::where('id', $this->approveKolId)
                     ->where(function ($q) use ($user) {
                         $q->whereNull('user_id')->orWhere('user_id', $user->id);
                     })
-                    ->update(['user_id' => $user->id]);
+                    ->first();
+
+                if ($kol) {
+                    $kolUpdates = ['user_id' => $user->id];
+                    if (blank($user->avatar_path) && filled($kol->avatar_path)) {
+                        $user->update(['avatar_path' => $kol->avatar_path]);
+                        $kolUpdates['avatar_path'] = null;
+                    }
+                    $kol->update($kolUpdates);
+                }
             }
         });
 
@@ -103,6 +121,8 @@ class Approvals extends Component
 
     public function openRejectModal(string $userId): void
     {
+        $this->ensureAdmin();
+
         if ($userId === Auth::id()) {
             $this->error('Anda tidak dapat menolak akun Anda sendiri.');
             return;
@@ -117,6 +137,8 @@ class Approvals extends Component
 
     public function confirmReject(): void
     {
+        $this->ensureAdmin();
+
         if (! $this->rejectingUserId) {
             return;
         }

@@ -43,6 +43,7 @@ test('tracker index scrapes real post metrics via apify and fails cleanly when t
     $this->actingAs($specialist);
 
     // 1. Triggering scrape from TrackerIndex dispatches ScrapeContentJob in background and notifies ScraperToast
+    AppSetting::set('apify_api_token', 'test-token', true);
     Queue::fake();
     Livewire::test(TrackerIndex::class)
         ->call('triggerScrape', $content->id)
@@ -58,6 +59,7 @@ test('tracker index scrapes real post metrics via apify and fails cleanly when t
         ->assertSee('H+7: Feri Tracker');
 
     // 2. Missing token fails cleanly without fabricating metrics when job executes
+    AppSetting::where('key', 'apify_api_token')->delete();
     config(['services.apify.token' => null]);
     (new ScrapeContentJob($content->id))->handle(app(ContentScraperService::class));
 
@@ -218,8 +220,13 @@ test('llm audit index calls gemini api without heuristic fallback on error', fun
 
     expect(LlmEvaluation::where('content_id', $content->id)->count())->toBe(0);
 
-    // 2. Valid Gemini key + Gemini API JSON response -> persists evaluation + raw_llm_response
-    AppSetting::set('gemini_api_key', 'test-gemini-key');
+    // 2. Valid Gemini connection + Gemini API JSON response -> persists evaluation + raw_llm_response
+    \App\Models\LlmConnection::create([
+        'provider' => 'gemini',
+        'api_key' => 'test-gemini-key',
+        'selected_model' => 'gemini-3-flash-preview',
+        'is_active' => true,
+    ]);
 
     $geminiJson = json_encode([
         'sentiment_result' => ['positive' => 82, 'neutral' => 14, 'negative' => 3, 'spam' => 1],
@@ -287,7 +294,12 @@ test('youtube scraper fetches real comments_sample and llm audit requires scrape
     ]);
 
     AppSetting::set('apify_api_token', 'test-apify-token');
-    AppSetting::set('gemini_api_key', 'test-gemini-key');
+    \App\Models\LlmConnection::create([
+        'provider' => 'gemini',
+        'api_key' => 'test-gemini-key',
+        'selected_model' => 'gemini-3-flash-preview',
+        'is_active' => true,
+    ]);
 
     $this->actingAs($specialist);
 

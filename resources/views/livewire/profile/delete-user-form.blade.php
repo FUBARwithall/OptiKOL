@@ -7,6 +7,7 @@ use Livewire\Volt\Component;
 new class extends Component
 {
     public string $password = '';
+    public bool $confirmingUserDeletion = false;
 
     /**
      * Delete the currently authenticated user.
@@ -23,56 +24,56 @@ new class extends Component
     }
 }; ?>
 
-<section class="space-y-6">
-    <header>
-        <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Delete Account') }}
-        </h2>
+<section>
+    <div class="px-5 py-3.5 bg-rose-50/60 flex items-center justify-between gap-3">
+        <div>
+            <h2 class="text-sm font-bold text-rose-900">
+                Hapus Akun
+            </h2>
+            <p class="text-xs text-rose-700/80 mt-0.5">
+                Penghapusan akun bersifat permanen dan menghapus seluruh data akses Anda.
+            </p>
+        </div>
 
-        <p class="mt-1 text-sm text-gray-600">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
-        </p>
-    </header>
+        <button
+            type="button"
+            wire:click="$set('confirmingUserDeletion', true)"
+            class="btn btn-error btn-xs text-sm font-semibold text-white shrink-0"
+        >
+            Hapus Akun
+        </button>
+    </div>
 
-    <x-danger-button
-        x-data=""
-        x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')"
-    >{{ __('Delete Account') }}</x-danger-button>
-
-    <x-modal name="confirm-user-deletion" :show="$errors->isNotEmpty()" focusable>
-        <form wire:submit="deleteUser" class="p-6">
-
-            <h2 class="text-lg font-medium text-gray-900">
-                {{ __('Are you sure you want to delete your account?') }}
+    <x-modal wire:model="confirmingUserDeletion" class="backdrop-blur-sm" box-class="max-w-md">
+        <form wire:submit="deleteUser" class="p-2">
+            <h2 class="text-base font-bold text-slate-900">
+                Yakin ingin menghapus akun?
             </h2>
 
-            <p class="mt-1 text-sm text-gray-600">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
+            <p class="mt-1.5 text-sm text-slate-500 leading-relaxed">
+                Seluruh data akun akan dihapus permanen. Masukkan kata sandi Anda untuk mengonfirmasi penghapusan.
             </p>
 
-            <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
-
-                <x-text-input
+            <div class="mt-4">
+                <label for="password" class="mb-1 block text-sm font-semibold text-slate-700">Kata Sandi</label>
+                <input
                     wire:model="password"
                     id="password"
                     name="password"
                     type="password"
-                    class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}"
+                    class="input input-bordered input-sm w-full text-sm text-slate-900"
+                    placeholder="Masukkan kata sandi"
                 />
-
-                <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                <x-input-error :messages="$errors->get('password')" class="mt-1.5" />
             </div>
 
-            <div class="mt-6 flex justify-end">
-                <x-secondary-button x-on:click="$dispatch('close')">
-                    {{ __('Cancel') }}
-                </x-secondary-button>
-
-                <x-danger-button class="ms-3">
-                    {{ __('Delete Account') }}
-                </x-danger-button>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" wire:click="$set('confirmingUserDeletion', false)" class="btn btn-ghost btn-sm text-sm">
+                    Batal
+                </button>
+                <button type="submit" class="btn btn-error btn-sm text-sm font-semibold text-white">
+                    Ya, Hapus Akun
+                </button>
             </div>
         </form>
     </x-modal>

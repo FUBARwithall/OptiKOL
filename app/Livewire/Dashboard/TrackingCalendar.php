@@ -128,7 +128,7 @@ class TrackingCalendar extends Component
 
         foreach ($contents as $content) {
             $kolName = $content->campaignKol?->kol?->name ?? 'Kreator';
-            $campName = $content->campaignKol?->campaign?->name ?? 'Kampanye Torch';
+            $campName = $content->campaignKol?->campaign?->name ?? 'Kampanye';
             $platform = strtoupper($content->platform);
             $trackerUrl = route('videos.tracker');
 
@@ -178,7 +178,7 @@ class TrackingCalendar extends Component
                 $monthCounts['planned']++;
             }
             $kolName = $task->campaignKol?->kol?->name ?? 'Kreator';
-            $campName = $task->campaignKol?->campaign?->name ?? 'Kampanye Torch';
+            $campName = $task->campaignKol?->campaign?->name ?? 'Kampanye';
             $platform = strtoupper($task->platform);
             $isOverdue = $dateStr < $todayStr;
 

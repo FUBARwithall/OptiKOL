@@ -2,28 +2,27 @@
 
 namespace App\Services\Analytics;
 
-use App\Models\AppSetting;
 use App\Models\Content;
 use App\Models\LlmEvaluation;
-use Illuminate\Support\Facades\Http;
+use App\Services\Llm\LlmManager;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class LlmAuditService
 {
     /**
-     * Evaluate a published Content record using Google Gemini 2.0 Flash.
+     * Evaluate a published Content record using the active LLM provider.
      *
      * @return array{success: bool, message: string, evaluation: ?LlmEvaluation}
      */
     public function evaluateContent(Content $content): array
     {
-        $apiKey = AppSetting::get('gemini_api_key');
+        $llm = app(LlmManager::class);
 
-        if (empty($apiKey)) {
+        if (! $llm->isConfigured()) {
             return [
                 'success' => false,
-                'message' => 'GEMINI_API_KEY belum dikonfigurasi di Pengaturan API.',
+                'message' => 'Provider & model AI belum dipilih. Silakan atur API Key, klik Ping & Muat Model, lalu pilih model di Pengaturan API.',
                 'evaluation' => null,
             ];
         }
@@ -66,13 +65,13 @@ class LlmAuditService
             ?? ($rawApify['authorMeta']['name'] ?? null);
 
         $prompt = [
-            'role' => 'Anda adalah Senior Influencer Marketing Auditor untuk PT Torch Global Indonesia (brand travel gear & apparel Bandung).',
+            'role' => 'Anda adalah Senior Influencer Marketing Auditor.',
             'task' => 'Evaluasi performa konten KOL pasca-tayang H+7 berdasarkan brief kampanye (SoW), metadata & transkrip konten LIVE hasil scraping, metrik aktual, dan sampel komentar audiens.',
             'strict_evaluation_rules' => [
                 'Evaluasi HANYA berdasarkan poin yang benar-benar diminta di campaign.sow dan campaign.objective. Jangan menghukum kreator atas hal yang tidak diminta di brief (misal: jangan menuntut kode promo atau penyebutan brand di judul/caption jika SoW bersifat soft-selling / organic placement).',
                 'Gunakan bukti nyata konten LIVE secara menyeluruh: scraped_transcript (ucapan/audio dalam video), scraped_title, scraped_description, comments_sample (reaksi atau pertanyaan audiens tentang produk), dan scraped_author — utamakan bukti LIVE dibanding caption_draft_internal.',
                 'Untuk konten soft-selling/low-profile, keberadaan pembahasan produk di scraped_transcript atau pertanyaan audiens mengenai produk di comments_sample merupakan bukti valid.',
-                'Jika konten LIVE sama sekali tidak berkaitan dengan produk/kategori Torch maupun SoW (baik di transkrip, judul, deskripsi, maupun komentar audiens — misal liputan berita atau topik lain), WAJIB tandai passed: false pada checkpoint terkait dan berikan brief_compliance_score serta rehire_score rendah (0-20).',
+                'Jika konten LIVE sama sekali tidak berkaitan dengan produk/kategori kampanye maupun SoW (baik di transkrip, judul, deskripsi, maupun komentar audiens — misal liputan berita atau topik lain), WAJIB tandai passed: false pada checkpoint terkait dan berikan brief_compliance_score serta rehire_score rendah (0-20).',
             ],
             'campaign' => [
                 'name' => $campaign?->name ?? 'Non-Campaign',
@@ -110,7 +109,7 @@ class LlmAuditService
                 'brief_compliance_score' => 'number 0-100',
                 'brief_compliance_details' => [
                     [
-                        'criterion' => 'string poin evaluasi dari SoW/brief Torch',
+                        'criterion' => 'string poin evaluasi dari SoW/brief kampanye',
                         'passed' => 'boolean',
                         'notes' => 'string alasan singkat',
                     ],
@@ -121,39 +120,14 @@ class LlmAuditService
         ];
 
         try {
-            $response = Http::timeout(25)
-                ->withHeaders(['Content-Type' => 'application/json'])
-                ->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key={$apiKey}", [
-                    'contents' => [
-                        [
-                            'parts' => [
-                                ['text' => json_encode($prompt, JSON_UNESCAPED_UNICODE)],
-                            ],
-                        ],
-                    ],
-                    'generationConfig' => [
-                        'responseMimeType' => 'application/json',
-                        'temperature' => 0.2,
-                    ],
-                ]);
-
-            if (! $response->successful()) {
-                $errMsg = $response->json('error.message') ?? $response->body();
-
-                return [
-                    'success' => false,
-                    'message' => "Gemini API error: {$errMsg}",
-                    'evaluation' => null,
-                ];
-            }
-
-            $rawText = (string) ($response->json('candidates.0.content.parts.0.text') ?? '');
-            $parsed = json_decode($rawText, true);
+            $res = $llm->generateJson(json_encode($prompt, JSON_UNESCAPED_UNICODE), 0.2);
+            $parsed = $res['parsed'];
+            $rawText = $res['raw'];
 
             if (! is_array($parsed) || ! isset($parsed['sentiment_result'], $parsed['rehire_score'])) {
                 return [
                     'success' => false,
-                    'message' => 'Respons Gemini API tidak sesuai format JSON yang diharapkan.',
+                    'message' => "Respons {$res['provider_label']} tidak sesuai format JSON yang diharapkan.",
                     'evaluation' => null,
                 ];
             }
@@ -175,13 +149,13 @@ class LlmAuditService
                     'rehire_score' => $rehireScore,
                     'rehire_narrative' => $narrative !== '' ? $narrative : null,
                     'raw_llm_response' => $rawText,
-                    'model_version' => 'gemini-3-flash-preview',
+                    'model_version' => $res['model'],
                 ]
             );
 
             return [
                 'success' => true,
-                'message' => 'Audit AI/LLM berhasil dieksekusi menggunakan model Gemini 3 Flash Preview.',
+                'message' => "Audit AI/LLM berhasil dieksekusi menggunakan {$res['provider_label']} ({$res['model']}).",
                 'evaluation' => $evaluation,
             ];
         } catch (Throwable $e) {
@@ -189,7 +163,7 @@ class LlmAuditService
 
             return [
                 'success' => false,
-                'message' => 'Gagal menghubungi Gemini API: ' . $e->getMessage(),
+                'message' => 'Gagal menghubungi AI Provider: ' . $e->getMessage(),
                 'evaluation' => null,
             ];
         }

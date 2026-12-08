@@ -4,7 +4,9 @@ namespace App\Livewire\Campaigns;
 
 use App\Models\Campaign;
 use App\Models\CampaignKol;
-use App\Services\WahaService;
+use App\Services\KolChatService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Mary\Traits\Toast;
@@ -29,13 +31,6 @@ class Broadcast extends Component
     // Send log status
     public array $dispatchLogs = [];
 
-    protected WahaService $waha;
-
-    public function boot(WahaService $waha): void
-    {
-        $this->waha = $waha;
-    }
-
     public function mount(): void
     {
         if (empty($this->campaignId)) {
@@ -46,7 +41,18 @@ class Broadcast extends Component
             }
         }
 
-        $this->templateBody = "Halo Kak {kol_name}! 👋\n\nKami dari tim Influencer Relations Torch ingin mengirimkan Scope of Work (SoW) resmi untuk kampanye: *{campaign_name}*.\n\n📦 *Detail Kerjasama & Deliverables ({task_count} Task):*\n• Produk Torch: {product_names}\n• Kesepakatan Fee: {agreed_rate}\n• Rincian Task:\n{tasks_summary}\n• Poin Brief: Tampilkan fitur produk unggulan Torch, daya tahan, dan garansi.\n\nMohon konfirmasi jika draf SoW ini sudah sesuai agar kami dapat segera mengatur pengiriman produk. Terima kasih banyak! 🙏\n\nSalam hangat,\nTorch Influencer Team";
+        $this->templateBody = $this->defaultTemplate();
+    }
+
+    protected function defaultTemplate(): string
+    {
+        return "Halo Kak {kol_name}! 👋\n\nKami dari tim Influencer Relations ingin mengirimkan Scope of Work (SoW) resmi untuk kampanye: *{campaign_name}*.\n\n📦 *Detail Kerjasama & Deliverables ({task_count} Task):*\n• Produk Kampanye: {product_names}\n• Kesepakatan Fee: {agreed_rate}\n• Rincian Task:\n{tasks_summary}\n• Poin Brief: Tampilkan fitur produk unggulan, daya tahan, dan garansi.\n\nMohon konfirmasi jika draf SoW ini sudah sesuai agar kami dapat segera mengatur pengiriman produk. Terima kasih banyak! 🙏\n\nSalam hangat,\nInfluencer Relations Team";
+    }
+
+    public function resetTemplate(): void
+    {
+        $this->templateBody = $this->defaultTemplate();
+        $this->info('Template SoW dikembalikan ke draf bawaan.');
     }
 
     public function updatedCampaignId(): void
@@ -54,6 +60,29 @@ class Broadcast extends Component
         $this->selectedKols = [];
         $this->selectAll = false;
         $this->previewDealId = null;
+    }
+
+    public function updatedStatusFilter(): void
+    {
+        $this->selectAll = false;
+    }
+
+    public function clearSelection(): void
+    {
+        $this->selectedKols = [];
+        $this->selectAll = false;
+    }
+
+    public function selectPending(): void
+    {
+        $pendingIds = $this->getDealsQuery()
+            ->whereNull('sow_sent_at')
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->toArray();
+
+        $this->selectedKols = $pendingIds;
+        $this->selectAll = false;
     }
 
     public function updatedSelectAll(bool $value): void
@@ -85,7 +114,7 @@ class Broadcast extends Component
         // Collect product names from campaign or KOL
         $productNames = $campaign->products->isNotEmpty()
             ? $campaign->products->pluck('name')->implode(', ')
-            : ($kol->products->isNotEmpty() ? $kol->products->pluck('name')->implode(', ') : 'Produk Unggulan Torch');
+            : ($kol->products->isNotEmpty() ? $kol->products->pluck('name')->implode(', ') : 'Produk Unggulan');
 
         $agreedRate = $deal->agreed_rate
             ? 'Rp ' . number_format((float) $deal->agreed_rate, 0, ',', '.')
@@ -115,76 +144,73 @@ class Broadcast extends Component
         return str_replace(array_keys($replacements), array_values($replacements), $this->templateBody);
     }
 
-    public function sendSingle(string $dealId): void
+    public function sendSingleInternal(string $dealId): void
     {
-        $deal = CampaignKol::with(['kol', 'campaign.products', 'kol.products'])->findOrFail($dealId);
-        $phone = $deal->kol->phone;
+        $deal = CampaignKol::with(['kol', 'campaign.products', 'kol.products', 'tasks'])->findOrFail($dealId);
+        $message = $this->renderTemplate($deal);
+        $sender = Auth::user();
 
-        if (blank($phone)) {
-            $this->error("Nomor telepon untuk {$deal->kol->name} belum diisi di database KOL.");
+        if (! $sender || ! $deal->kol) {
+            $this->error('Pengirim atau data KOL tidak valid.');
             return;
         }
 
-        $message = $this->renderTemplate($deal);
-        $result = $this->waha->sendText($phone, $message);
+        DB::transaction(function () use ($deal, $sender, $message) {
+            app(KolChatService::class)->sendMessage(
+                $deal->kol,
+                $sender,
+                $message,
+                $deal,
+                'sow_broadcast'
+            );
 
-        if ($result['success']) {
             $deal->update([
                 'sow_content' => $message,
                 'sow_sent_at' => now(),
             ]);
-            $this->success("SoW berhasil dikirim ke WhatsApp {$deal->kol->name} via WAHA API!");
-        } else {
-            // Provide feedback with mode
-            if ($result['mode'] === 'not_configured') {
-                $this->warning("WAHA API belum dikonfigurasi. Silakan gunakan tombol fallback 'Kirim via WA Web'.");
-            } else {
-                $this->error($result['message']);
-            }
-        }
+        });
+
+        $this->success("SoW berhasil dikirim ke Internal Chat {$deal->kol->name}!");
     }
 
-    public function sendBulk(): void
+    public function sendBulkInternal(): void
     {
         if (empty($this->selectedKols)) {
             $this->warning('Pilih minimal satu KOL untuk dikirimi SoW.');
             return;
         }
 
-        $deals = CampaignKol::with(['kol', 'campaign.products', 'kol.products'])
+        $sender = Auth::user();
+        if (! $sender) {
+            $this->error('Sesi pengguna tidak ditemukan.');
+            return;
+        }
+
+        $deals = CampaignKol::with(['kol', 'campaign.products', 'kol.products', 'tasks'])
             ->whereIn('id', $this->selectedKols)
             ->get();
 
-        $successCount = 0;
-        $failedCount = 0;
+        $chat = app(KolChatService::class);
+        $sentCount = 0;
 
-        foreach ($deals as $deal) {
-            if (blank($deal->kol->phone)) {
-                $failedCount++;
-                continue;
-            }
+        DB::transaction(function () use ($deals, $sender, $chat, &$sentCount) {
+            foreach ($deals as $deal) {
+                if (! $deal->kol) {
+                    continue;
+                }
 
-            $message = $this->renderTemplate($deal);
-            $res = $this->waha->sendText($deal->kol->phone, $message);
+                $message = $this->renderTemplate($deal);
+                $chat->sendMessage($deal->kol, $sender, $message, $deal, 'sow_broadcast');
 
-            if ($res['success']) {
                 $deal->update([
                     'sow_content' => $message,
                     'sow_sent_at' => now(),
                 ]);
-                $successCount++;
-            } else {
-                $failedCount++;
+                $sentCount++;
             }
-        }
+        });
 
-        if ($successCount > 0) {
-            $this->success("Broadcast selesai: {$successCount} SoW berhasil terkirim!");
-        }
-
-        if ($failedCount > 0) {
-            $this->warning("{$failedCount} KOL gagal dikirim (nomor kosong atau kendala WAHA API).");
-        }
+        $this->success("SoW berhasil dikirim ke {$sentCount} KOL via Internal Chat!");
     }
 
     public function markAsSent(string $dealId): void
@@ -204,7 +230,30 @@ class Broadcast extends Component
     {
         $campaigns = Campaign::orderByDesc('created_at')->get();
         $currentCampaign = $campaigns->firstWhere('id', $this->campaignId);
-        $deals = $this->getDealsQuery()->get();
+
+        $allCampaignDeals = filled($this->campaignId)
+            ? CampaignKol::query()
+                ->with(['kol.products', 'kol.socials', 'campaign.products', 'tasks'])
+                ->where('campaign_id', $this->campaignId)
+                ->get()
+            : collect();
+
+        $deals = $this->statusFilter === 'all'
+            ? $allCampaignDeals
+            : $allCampaignDeals->where('deal_status', $this->statusFilter)->values();
+
+        $statusCounts = [
+            'all' => $allCampaignDeals->count(),
+            'deal_agreed' => $allCampaignDeals->where('deal_status', 'deal_agreed')->count(),
+            'negotiating' => $allCampaignDeals->where('deal_status', 'negotiating')->count(),
+            'contacted' => $allCampaignDeals->where('deal_status', 'contacted')->count(),
+        ];
+
+        $broadcastStats = [
+            'total' => $allCampaignDeals->count(),
+            'sent' => $allCampaignDeals->whereNotNull('sow_sent_at')->count(),
+            'pending' => $allCampaignDeals->whereNull('sow_sent_at')->count(),
+        ];
 
         $previewDeal = null;
         if ($this->previewDealId) {
@@ -214,14 +263,13 @@ class Broadcast extends Component
             $previewDeal = $deals->first();
         }
 
-        $isWahaConfigured = $this->waha->isConfigured();
-
         return view('livewire.campaigns.broadcast', [
             'campaigns' => $campaigns,
             'currentCampaign' => $currentCampaign,
             'deals' => $deals,
+            'statusCounts' => $statusCounts,
+            'broadcastStats' => $broadcastStats,
             'previewDeal' => $previewDeal,
-            'isWahaConfigured' => $isWahaConfigured,
         ])->layout('layouts.app');
     }
 }

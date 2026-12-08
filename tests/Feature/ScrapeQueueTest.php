@@ -283,3 +283,51 @@ test('a stale active run is failed and replaced', function () {
         ->and($stale->refresh()->status)->toBe(ScrapeRun::STATUS_FAILED)
         ->and(ScrapeRun::where('status', ScrapeRun::STATUS_QUEUED)->count())->toBe(1);
 });
+
+test('scraping is blocked when apify token is not configured', function () {
+    \App\Models\AppSetting::where('key', 'apify_api_token')->delete();
+    config(['services.apify.token' => null]);
+
+    [$user, $kol, $social] = makeScrapeQueueFixture();
+
+    Livewire::actingAs($user)
+        ->test(Show::class, ['kolId' => $kol->id])
+        ->call('syncPlatform', $social->id)
+        ->call('syncScrape')
+        ->assertNotDispatched('scraper-started');
+
+    Livewire::actingAs($user)
+        ->test(Index::class)
+        ->call('syncScrape', $kol->id)
+        ->assertNotDispatched('scraper-started');
+
+    expect(ScrapeRun::count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+test('scrape dispatcher throws when apify token is missing', function () {
+    \App\Models\AppSetting::where('key', 'apify_api_token')->delete();
+    config(['services.apify.token' => null]);
+
+    [$user, $kol, $social] = makeScrapeQueueFixture();
+
+    expect(fn () => app(\App\Services\Scraper\ScrapeDispatcher::class)->dispatch($social, $user->id))
+        ->toThrow(\RuntimeException::class);
+});
+
+test('apify quota exhausted returns clear error and marks run failed', function () {
+    Http::fake([
+        'api.apify.com/*' => Http::response([
+            'error' => ['message' => 'Monthly usage limit exceeded'],
+        ], 402),
+    ]);
+
+    [$user, $kol, $social] = makeScrapeQueueFixture();
+    $run = makeScrapeRun($social, $user);
+
+    (new StartScrapeRun($run->id))->handle(app(ProfileScraperService::class));
+
+    $run->refresh();
+    expect($run->status)->toBe(ScrapeRun::STATUS_FAILED)
+        ->and($run->error)->toContain('Kuota atau saldo token Apify sudah habis');
+});

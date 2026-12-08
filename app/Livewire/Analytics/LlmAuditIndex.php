@@ -102,6 +102,45 @@ class LlmAuditIndex extends Component
         // Contents eligible for evaluation
         $eligibleContents = Content::with(['campaignKol.kol', 'campaignKol.campaign', 'campaignTask'])->latest()->get();
 
+        // Preview of the selected content's SoW/Brief & scraped data used by the AI bot
+        $triggerPreview = null;
+        if ($this->triggerContentId !== '') {
+            $previewContent = Content::with([
+                'campaignKol.kol',
+                'campaignKol.campaign.products',
+                'campaignTask',
+                'metrics',
+            ])->find($this->triggerContentId);
+
+            if ($previewContent) {
+                $deal = $previewContent->campaignKol;
+                $campaign = $deal?->campaign;
+                $task = $previewContent->campaignTask;
+                $metric = $previewContent->metric;
+                $rawApify = is_array($metric?->raw_apify_data) ? $metric->raw_apify_data : [];
+
+                $triggerPreview = [
+                    'brief' => $task
+                        ? $task->effectiveBrief()
+                        : ($deal?->sow_content ?: ($campaign?->sow ?: 'Tidak ada SoW tertulis.')),
+                    'objective' => $campaign?->objective ?: '-',
+                    'products' => $campaign?->products?->pluck('name')->values()->all() ?? [],
+                    'scrape_status' => $previewContent->scrape_status,
+                    'scraped_title' => $rawApify['title'] ?? null,
+                    'scraped_caption' => $rawApify['text'] ?? $rawApify['caption'] ?? $rawApify['description'] ?? null,
+                    'has_transcript' => filled($rawApify['extracted_transcript'] ?? null),
+                    'comments_count' => is_array($metric?->comments_sample) ? count($metric->comments_sample) : 0,
+                    'views' => (int) ($metric?->views ?? 0),
+                ];
+            }
+        }
+
+        $llm = app(\App\Services\Llm\LlmManager::class);
+        $conn = $llm->activeConnection();
+        $activeLlmLabel = ($conn && filled($conn->api_key) && filled($conn->selected_model))
+            ? (($llm->providers()[$conn->provider]['label'] ?? ucfirst($conn->provider)) . ' · ' . $conn->selected_model)
+            : 'Belum dikonfigurasi (Pengaturan API)';
+
         return view('livewire.analytics.llm-audit-index', [
             'evaluations' => $evaluations,
             'activeEvaluation' => $activeEvaluation,
@@ -109,6 +148,8 @@ class LlmAuditIndex extends Component
             'avgBriefCompliance' => $avgBriefCompliance,
             'avgRehireScore' => $avgRehireScore,
             'eligibleContents' => $eligibleContents,
+            'triggerPreview' => $triggerPreview,
+            'activeLlmLabel' => $activeLlmLabel,
         ])->layout('layouts.app');
     }
 }

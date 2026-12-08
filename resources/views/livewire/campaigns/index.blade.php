@@ -2,7 +2,7 @@
     {{-- HEADER & ACTIONS --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/60">
         <div>
-            <div class="flex items-center gap-2 text-[11px] font-mono tracking-wider text-slate-400 uppercase">
+            <div class="flex items-center gap-2 text-xs font-mono tracking-wider text-slate-400 uppercase">
                 <span>Campaign Operations / Awareness</span>
                 <span>&middot;</span>
                 <span class="font-bold text-slate-600">{{ $totalCampaigns }} Inisiatif</span>
@@ -10,8 +10,8 @@
             <h1 class="text-2xl font-black tracking-tight text-slate-900 mt-1">
                 Manajemen Campaign
             </h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Kelola kampanye brand awareness, alokasi anggaran IDR, serta monitoring penugasan KOL dan produk Torch.
+            <p class="text-sm sm:text-sm text-slate-500 mt-0.5">
+                Kelola kampanye brand awareness, alokasi anggaran IDR, serta monitoring penugasan KOL dan produk.
             </p>
         </div>
 
@@ -37,12 +37,12 @@
                     type="text"
                     wire:model.live.debounce.300ms="search"
                     placeholder="Cari nama campaign atau objective target..."
-                    class="input input-bordered input-sm w-full pl-9 text-xs"
+                    class="input input-bordered input-sm w-full pl-9 text-sm"
                 />
             </div>
 
             <div class="flex items-center gap-2 w-full sm:w-auto">
-                <select wire:model.live="statusFilter" class="select select-bordered select-sm text-xs">
+                <select wire:model.live="statusFilter" class="select select-bordered select-sm text-sm">
                     <option value="all">Semua Status</option>
                     <option value="draft">Draft</option>
                     <option value="active">Aktif</option>
@@ -54,22 +54,22 @@
     </div>
 
     {{-- TABLE --}}
-    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
-        <div class="overflow-x-auto">
+    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-visible">
+        <div class="overflow-x-auto lg:overflow-visible">
             <table class="table table-sm w-full">
                 <thead>
-                    <tr class="border-b border-slate-100 bg-slate-50/75 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        <th class="py-3 pl-4 pr-2.5 text-left">Campaign</th>
+                    <tr class="border-b border-slate-100 bg-slate-50/75 text-xs font-bold uppercase tracking-wider text-slate-500">
+                        <th class="py-3 pl-4 pr-2.5 text-left rounded-tl-2xl">Campaign</th>
                         <th class="py-3 px-2.5 text-center">Periode</th>
                         <th class="py-3 px-2.5 text-left">Produk</th>
                         <th class="py-3 px-2.5 text-center">Target</th>
                         <th class="py-3 px-2.5 text-right">Anggaran</th>
                         <th class="py-3 px-2.5 text-center">KOL</th>
                         <th class="py-3 px-2.5 text-center">Status</th>
-                        <th class="py-3 pl-2.5 pr-4 text-right">Aksi</th>
+                        <th class="py-3 pl-2.5 pr-4 text-right rounded-tr-2xl">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-xs text-slate-600">
+                <tbody class="divide-y divide-slate-100 text-sm text-slate-600">
                     @forelse($campaigns as $camp)
                         @php
                             $allocated = (float)($camp->allocated_budget ?? 0);
@@ -88,17 +88,17 @@
                                     {{ $camp->name }}
                                 </a>
                                 @if($camp->objective)
-                                    <div class="text-[11px] text-slate-400 truncate" title="{{ $camp->objective }}">
+                                    <div class="text-xs text-slate-400 truncate" title="{{ $camp->objective }}">
                                         {{ $camp->objective }}
                                     </div>
                                 @endif
                             </td>
 
                             {{-- Col 2: Periode (Compact 2-line) --}}
-                            <td class="py-3 px-2.5 text-center font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                            <td class="py-3 px-2.5 text-center font-mono text-xs text-slate-700 whitespace-nowrap">
                                 @if($camp->start_date && $camp->end_date)
                                     <div>{{ $camp->start_date->format('d M y') }}</div>
-                                    <div class="text-[10px] text-slate-400">&rarr; {{ $camp->end_date->format('d M y') }}</div>
+                                    <div class="text-xs text-slate-400">&rarr; {{ $camp->end_date->format('d M y') }}</div>
                                 @elseif($camp->start_date)
                                     <div>Mulai {{ $camp->start_date->format('d M y') }}</div>
                                 @else
@@ -109,11 +109,11 @@
                             {{-- Col 3: Produk Terkait --}}
                             <td class="py-3 px-2.5 text-left max-w-[130px]">
                                 @if($camp->products->isNotEmpty())
-                                    <div class="text-[11px] font-medium text-slate-700 truncate" title="{{ $camp->products->pluck('name')->implode(', ') }}">
+                                    <div class="text-xs font-medium text-slate-700 truncate" title="{{ $camp->products->pluck('name')->implode(', ') }}">
                                         {{ $camp->products->take(2)->pluck('name')->implode(', ') }}
                                     </div>
                                     @if($camp->products->count() > 2)
-                                        <div class="text-[10px] font-mono text-slate-400" title="{{ $camp->products->pluck('name')->implode(', ') }}">
+                                        <div class="text-xs font-mono text-slate-400" title="{{ $camp->products->pluck('name')->implode(', ') }}">
                                             +{{ $camp->products->count() - 2 }} produk
                                         </div>
                                     @endif
@@ -124,20 +124,20 @@
 
                             {{-- Col 4: Target KPI --}}
                             <td class="py-3 px-2.5 text-center whitespace-nowrap">
-                                <div class="text-[11px] font-mono text-slate-800">
-                                    {{ $camp->target_views ? number_format($camp->target_views, 0, ',', '.') : '—' }} <span class="text-[10px] text-slate-400">v</span>
+                                <div class="text-xs font-mono text-slate-800">
+                                    {{ $camp->target_views ? number_format($camp->target_views, 0, ',', '.') : '—' }} <span class="text-xs text-slate-400">v</span>
                                 </div>
-                                <div class="text-[10px] font-mono text-slate-500">
+                                <div class="text-xs font-mono text-slate-500">
                                     ER {{ $camp->target_er !== null ? number_format($camp->target_er, 1) . '%' : '—' }}
                                 </div>
                             </td>
 
                             {{-- Col 5: Anggaran --}}
                             <td class="py-3 px-2.5 text-right font-mono whitespace-nowrap">
-                                <div class="font-bold text-slate-900 text-[11px]">
+                                <div class="font-bold text-slate-900 text-xs">
                                     Rp {{ number_format($budget, 0, ',', '.') }}
                                 </div>
-                                <div class="text-[10px] {{ $isOverbudget ? 'text-rose-600 font-bold' : 'text-slate-500' }}">
+                                <div class="text-xs {{ $isOverbudget ? 'text-rose-600 font-bold' : 'text-slate-500' }}">
                                     Sisa: Rp {{ number_format($remaining, 0, ',', '.') }}
                                     @if($isOverbudget)
                                         <span title="Overbudget" class="text-rose-500 font-extrabold">!</span>
@@ -147,7 +147,7 @@
 
                             {{-- Col 6: KOL Ditugaskan --}}
                             <td class="py-3 px-2.5 text-center whitespace-nowrap">
-                                <span class="font-mono text-xs {{ $camp->kols_count > 0 ? 'text-primary font-bold' : 'text-slate-400' }}">
+                                <span class="font-mono text-sm {{ $camp->kols_count > 0 ? 'text-primary font-bold' : 'text-slate-400' }}">
                                     {{ $camp->kols_count }} KOL
                                 </span>
                             </td>
@@ -156,7 +156,7 @@
                             <td class="py-3 px-2.5 text-center whitespace-nowrap">
                                 @if($camp->isLocked())
                                     <span
-                                        class="inline-flex items-center justify-center w-24 h-7 rounded-lg border border-blue-300 bg-blue-50 text-blue-800 text-[11px] font-semibold cursor-not-allowed"
+                                        class="inline-flex items-center justify-center w-24 h-7 rounded-lg border border-blue-300 bg-blue-50 text-blue-800 text-xs font-semibold cursor-not-allowed"
                                         title="Campaign Selesai terkunci"
                                     >
                                         Selesai
@@ -164,7 +164,7 @@
                                 @else
                                     <select
                                         wire:change="updateStatus('{{ $camp->id }}', $event.target.value)"
-                                        class="select select-bordered select-xs font-semibold rounded-lg text-[11px] py-0 h-7 w-24 transition-colors focus:outline-none focus:border-primary cursor-pointer
+                                        class="select select-bordered select-xs font-semibold rounded-lg text-xs py-0 h-7 w-24 transition-colors focus:outline-none focus:border-primary cursor-pointer
                                             {{ $camp->status === 'active' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' :
                                                ($camp->status === 'archived' ? 'bg-amber-50 text-amber-800 border-amber-300' :
                                                'bg-slate-100 text-slate-700 border-slate-300') }}"
@@ -180,7 +180,7 @@
 
                             {{-- Col 8: Aksi (Right) --}}
                             <td class="py-3 pl-2.5 pr-4 text-right whitespace-nowrap">
-                                <div class="dropdown dropdown-end {{ $loop->iteration > ($loop->count - 3) ? 'dropdown-top' : '' }}">
+                                <div class="dropdown dropdown-end {{ ($loop->count > 3 && $loop->iteration > ($loop->count - 3)) ? 'dropdown-top' : '' }}">
                                     <button
                                         tabindex="0"
                                         type="button"
@@ -192,7 +192,7 @@
                                     </button>
                                     <ul
                                         tabindex="0"
-                                        class="dropdown-content z-30 menu p-1.5 shadow-lg bg-white rounded-xl border border-slate-200/80 w-52 text-xs font-medium space-y-0.5"
+                                        class="dropdown-content z-50 menu p-1.5 shadow-xl bg-white rounded-xl border border-slate-200/80 w-52 text-sm font-medium space-y-0.5"
                                     >
                                         @if(! $camp->isLocked())
                                             <li>
@@ -215,7 +215,7 @@
                                                 </a>
                                             </li>
                                         @else
-                                            <li class="px-2 py-1 text-[10px] font-mono text-slate-400">
+                                            <li class="px-2 py-1 text-xs font-mono text-slate-400">
                                                 Terkunci (Campaign Selesai)
                                             </li>
                                             @if(auth()->user()?->role === 'admin')
@@ -287,9 +287,9 @@
         </div>
 
         {{-- TABLE FOOTER: PAGINATION & ROWS-PER-PAGE --}}
-        <div class="px-5 py-3 border-t border-slate-200/80 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3.5 select-none">
+        <div class="px-5 py-3 border-t border-slate-200/80 bg-slate-50/60 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3.5 select-none">
             {{-- Left: Item Counts --}}
-            <div class="text-xs text-slate-500 font-medium">
+            <div class="text-sm text-slate-500 font-medium">
                 @if($campaigns->total() > 0)
                     Menampilkan <span class="font-bold text-slate-800">{{ $campaigns->firstItem() }}</span>–<span class="font-bold text-slate-800">{{ $campaigns->lastItem() }}</span> dari <span class="font-bold text-slate-800">{{ $campaigns->total() }}</span> campaign
                 @else
@@ -300,11 +300,11 @@
             {{-- Right: Per-Page Selector & Pagination Controls --}}
             <div class="flex flex-wrap items-center gap-3 sm:gap-4">
                 {{-- Per Page Selector --}}
-                <div class="flex items-center gap-2 text-xs text-slate-500">
+                <div class="flex items-center gap-2 text-sm text-slate-500">
                     <span class="font-medium">Baris per halaman:</span>
                     <select
                         wire:model.live="perPage"
-                        class="select select-bordered select-xs h-8 pl-2.5 pr-7 text-xs font-semibold text-slate-700 bg-white"
+                        class="select select-bordered select-xs h-8 pl-2.5 pr-7 text-sm font-semibold text-slate-700 bg-white"
                     >
                         <option value="5">5</option>
                         <option value="10">10</option>
@@ -324,7 +324,7 @@
     </div>
 
     {{-- CREATE / EDIT MODAL (3-PHASE STEPPER MODAL) --}}
-    <x-modal wire:model="showModal" class="backdrop-blur-md" box-class="max-w-2xl w-full p-0 overflow-hidden rounded-2xl shadow-2xl border border-slate-200/80" separator>
+    <x-modal wire:model="showModal" wire:ignore.self class="backdrop-blur-md" box-class="max-w-2xl w-full p-0 overflow-hidden rounded-2xl shadow-2xl border border-slate-200/80" separator>
         <div class="flex flex-col bg-white">
             {{-- Header --}}
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
@@ -336,12 +336,12 @@
                         <h3 class="text-base font-bold text-slate-900 tracking-tight">
                             {{ $campaignId ? 'Edit Campaign' : 'Tambah Campaign Baru' }}
                         </h3>
-                        <p class="text-[11px] text-slate-500 font-medium">
+                        <p class="text-xs text-slate-500 font-medium">
                             Tahap {{ $step }} dari 3:
                             @if($step === 1)
                                 Informasi Utama, Jadwal & Anggaran
                             @elseif($step === 2)
-                                Produk Torch Terkait
+                                Produk Kampanye Terkait
                             @else
                                 Arahan Deliverable Konten (SOW)
                             @endif
@@ -361,7 +361,7 @@
             <form
                 wire:submit="save"
                 id="campaign-form"
-                class="p-6 text-xs"
+                class="p-6 text-sm"
                 x-data="{
                     rawBudget: @entangle('budget').live,
                     rawViews: @entangle('target_views').live,
@@ -423,61 +423,61 @@
                     <div class="space-y-4">
                         {{-- Nama Campaign --}}
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">
                                 Nama Campaign <span class="text-rose-500 font-bold">*</span>
                             </label>
                             <input
                                 type="text"
                                 wire:model="name"
-                                placeholder="mis. Torch Ramadan Awareness 2026"
-                                class="input input-bordered input-sm w-full text-xs rounded-lg focus:outline-primary transition-shadow"
+                                placeholder="mis. Brand Ramadan Awareness 2026"
+                                class="input input-bordered input-sm w-full text-sm rounded-lg focus:outline-primary transition-shadow"
                             />
-                            @error('name') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                            @error('name') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                         </div>
 
                         {{-- Jadwal & Anggaran --}}
                         <div class="space-y-2 pt-2.5 border-t border-slate-100">
-                            <div class="flex items-center gap-1.5 text-slate-400 text-[10px] font-extrabold uppercase tracking-wider">
+                            <div class="flex items-center gap-1.5 text-slate-400 text-xs font-extrabold uppercase tracking-wider">
                                 <x-icon name="o-calendar-days" class="h-3.5 w-3.5 text-slate-400" />
                                 <span>Jadwal & Anggaran IDR</span>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Mulai</label>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Tanggal Mulai</label>
                                     <input
                                         type="date"
                                         wire:model="start_date"
-                                        class="input input-bordered input-sm w-full text-xs rounded-lg font-mono text-slate-700"
+                                        class="input input-bordered input-sm w-full text-sm rounded-lg font-mono text-slate-700"
                                     />
-                                    @error('start_date') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                                    @error('start_date') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Selesai</label>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Tanggal Selesai</label>
                                     <input
                                         type="date"
                                         wire:model="end_date"
-                                        class="input input-bordered input-sm w-full text-xs rounded-lg font-mono text-slate-700"
+                                        class="input input-bordered input-sm w-full text-sm rounded-lg font-mono text-slate-700"
                                     />
-                                    @error('end_date') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                                    @error('end_date') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">
                                         Plafon Anggaran <span class="text-rose-500 font-bold">*</span>
                                     </label>
                                     <div class="relative">
-                                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-[11px]">Rp</span>
+                                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">Rp</span>
                                         <input
                                             type="text"
                                             x-model="rawBudget"
                                             x-on:input="rawBudget = formatNumber($event.target.value)"
                                             placeholder="20.000.000"
-                                            class="input input-bordered input-sm w-full pl-9 text-xs font-mono font-bold text-slate-900 rounded-lg"
+                                            class="input input-bordered input-sm w-full pl-9 text-sm font-mono font-bold text-slate-900 rounded-lg"
                                         />
                                     </div>
-                                    @error('budget') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                                    @error('budget') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                                 </div>
                             </div>
                         </div>
@@ -485,14 +485,14 @@
                         {{-- Target KPI & Metrics --}}
                         <div class="space-y-2 pt-2.5 border-t border-slate-100">
                             <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-1.5 text-slate-400 text-[10px] font-extrabold uppercase tracking-wider">
+                                <div class="flex items-center gap-1.5 text-slate-400 text-xs font-extrabold uppercase tracking-wider">
                                     <x-icon name="o-chart-bar" class="h-3.5 w-3.5 text-slate-400" />
                                     <span>Target KPI & Objective</span>
                                 </div>
 
                                 {{-- Targeted CPM, CPV & CPE Instant Indicator --}}
                                 <template x-if="cpm !== null && cpv !== null">
-                                    <span class="text-[11px] font-mono text-slate-600">
+                                    <span class="text-xs font-mono text-slate-600">
                                         CPM: <strong class="text-slate-900 font-bold" x-text="'Rp ' + cpm"></strong>
                                         <span class="text-slate-300 mx-1">|</span>
                                         CPV: <strong class="text-slate-900 font-bold" x-text="'Rp ' + cpv"></strong>
@@ -505,7 +505,7 @@
                                     </span>
                                 </template>
                                 <template x-if="cpm === null && budgetNum > 0">
-                                    <span class="text-[10px] text-slate-400 font-medium italic">
+                                    <span class="text-xs text-slate-400 font-medium italic">
                                         *Masukkan target views & ER untuk kalkulasi metrik
                                     </span>
                                 </template>
@@ -513,60 +513,60 @@
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Target Total Views</label>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Target Total Views</label>
                                     <div class="relative">
                                         <input
                                             type="text"
                                             x-model="rawViews"
                                             x-on:input="rawViews = formatNumber($event.target.value)"
                                             placeholder="500.000"
-                                            class="input input-bordered input-sm w-full pr-14 text-xs font-mono text-slate-800 rounded-lg"
+                                            class="input input-bordered input-sm w-full pr-14 text-sm font-mono text-slate-800 rounded-lg"
                                         />
-                                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 uppercase">Views</span>
+                                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 uppercase">Views</span>
                                     </div>
-                                    @error('target_views') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                                    @error('target_views') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Target Engagement Rate</label>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Target Engagement Rate</label>
                                     <div class="relative">
                                         <input
                                             type="number"
                                             step="0.01"
                                             x-model="rawEr"
                                             placeholder="3.50"
-                                            class="input input-bordered input-sm w-full pr-8 text-xs font-mono text-slate-800 rounded-lg"
+                                            class="input input-bordered input-sm w-full pr-8 text-sm font-mono text-slate-800 rounded-lg"
                                         />
-                                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">%</span>
                                     </div>
-                                    @error('target_er') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                                    @error('target_er') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                                 </div>
                             </div>
                         </div>
 
                         {{-- Objective & Key Message --}}
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Objective & Key Message</label>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Objective & Key Message</label>
                             <textarea
                                 wire:model="objective"
                                 rows="3"
-                                placeholder="Tujuan kampanye, hashtag utama (#TorchEveryday), dan pesan kunci awareness..."
-                                class="textarea textarea-bordered textarea-sm w-full text-xs rounded-lg leading-relaxed focus:outline-primary resize-none"
+                                placeholder="Tujuan kampanye, hashtag utama (#BrandEveryday), dan pesan kunci awareness..."
+                                class="textarea textarea-bordered textarea-sm w-full text-sm rounded-lg leading-relaxed focus:outline-primary resize-none"
                             ></textarea>
-                            @error('objective') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                            @error('objective') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                         </div>
                     </div>
                 @endif
 
-                {{-- PHASE 2: Produk Torch Terkait --}}
+                {{-- PHASE 2: Produk Kampanye Terkait --}}
                 @if($step === 2)
                     <div class="space-y-3">
                         <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1.5 text-slate-400 text-[10px] font-extrabold uppercase tracking-wider">
+                            <div class="flex items-center gap-1.5 text-slate-400 text-xs font-extrabold uppercase tracking-wider">
                                 <x-icon name="o-cube" class="h-3.5 w-3.5 text-slate-400" />
-                                <span>Produk Torch Terkait</span>
+                                <span>Produk Kampanye Terkait</span>
                             </div>
-                            <span class="text-[10px] font-bold text-slate-500 font-mono bg-slate-100 px-2.5 py-0.5 rounded-full">
+                            <span class="text-xs font-bold text-slate-500 font-mono bg-slate-100 px-2.5 py-0.5 rounded-full">
                                 {{ count($selected_product_ids) }} Dipilih
                             </span>
                         </div>
@@ -578,7 +578,7 @@
                                 type="text"
                                 wire:model.live.debounce.200ms="productSearch"
                                 placeholder="Cari nama produk, SKU, kategori..."
-                                class="input input-bordered input-sm w-full pl-9 text-xs rounded-lg bg-slate-50/50 focus:bg-white transition-colors"
+                                class="input input-bordered input-sm w-full pl-9 text-sm rounded-lg bg-slate-50/50 focus:bg-white transition-colors"
                             />
                             @if(!empty($productSearch))
                                 <button
@@ -605,34 +605,34 @@
                                         class="checkbox checkbox-primary checkbox-sm rounded"
                                     />
                                     <div class="flex-1 min-w-0">
-                                        <div class="font-bold text-xs truncate leading-tight {{ $isSelected ? 'text-primary' : 'text-slate-800' }}">
+                                        <div class="font-bold text-sm truncate leading-tight {{ $isSelected ? 'text-primary' : 'text-slate-800' }}">
                                             {{ $prod->name }}
                                         </div>
                                         @if($prod->sku)
-                                            <div class="text-[10px] font-mono text-slate-400 mt-0.5">
+                                            <div class="text-xs font-mono text-slate-400 mt-0.5">
                                                 {{ $prod->sku }}
                                             </div>
                                         @endif
                                     </div>
                                 </label>
                             @empty
-                                <div class="text-[11px] text-slate-400 p-6 text-center">
+                                <div class="text-xs text-slate-400 p-6 text-center">
                                     @if(!empty($productSearch))
                                         Tidak ditemukan produk yang cocok dengan "{{ $productSearch }}".
                                     @else
-                                        Belum ada data produk Torch aktif.
+                                        Belum ada data produk aktif.
                                     @endif
                                 </div>
                             @endforelse
                         </div>
-                        @error('selected_product_ids') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                        @error('selected_product_ids') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                     </div>
                 @endif
 
                 {{-- PHASE 3: Arahan Deliverable Konten (SOW) --}}
                 @if($step === 3)
                     <div class="space-y-3">
-                        <div class="flex items-center gap-1.5 text-slate-400 text-[10px] font-extrabold uppercase tracking-wider">
+                        <div class="flex items-center gap-1.5 text-slate-400 text-xs font-extrabold uppercase tracking-wider">
                             <x-icon name="o-document-text" class="h-3.5 w-3.5 text-slate-400" />
                             <span>Arahan Deliverable (SOW)</span>
                         </div>
@@ -640,9 +640,9 @@
                             wire:model="sow"
                             rows="9"
                             placeholder="Panduan deliverable untuk KOL (misal: 1x Video TikTok Review Gaesa Backpack & Story Re-post)..."
-                            class="textarea textarea-bordered textarea-sm w-full text-xs rounded-xl leading-relaxed focus:outline-primary resize-none"
+                            class="textarea textarea-bordered textarea-sm w-full text-sm rounded-xl leading-relaxed focus:outline-primary resize-none"
                         ></textarea>
-                        @error('sow') <span class="text-rose-500 text-[10px] mt-1 block font-medium">{{ $message }}</span> @enderror
+                        @error('sow') <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span> @enderror
                     </div>
                 @endif
             </form>
@@ -654,7 +654,7 @@
                         <button
                             type="button"
                             wire:click="previousStep"
-                            class="btn btn-ghost btn-sm text-xs font-semibold text-slate-600 hover:bg-slate-200/60 transition-transform active:scale-95"
+                            class="btn btn-ghost btn-sm text-sm font-semibold text-slate-600 hover:bg-slate-200/60 transition-transform active:scale-95"
                         >
                             <x-icon name="o-arrow-left" class="h-3.5 w-3.5" />
                             Kembali
@@ -663,19 +663,30 @@
                         <button
                             type="button"
                             wire:click="$set('showModal', false)"
-                            class="btn btn-ghost btn-sm text-xs font-semibold text-slate-600 hover:bg-slate-200/60 transition-transform active:scale-95"
+                            class="btn btn-ghost btn-sm text-sm font-semibold text-slate-600 hover:bg-slate-200/60 transition-transform active:scale-95"
                         >
                             Batal
                         </button>
                     @endif
                 </div>
 
-                <div>
+                <div class="flex items-center gap-2">
+                    @if($campaignId && $step < 3)
+                        <button
+                            type="submit"
+                            form="campaign-form"
+                            class="btn btn-outline btn-primary btn-sm text-sm font-bold transition-transform active:scale-95"
+                        >
+                            <x-icon name="o-check" class="h-4 w-4" />
+                            Simpan Perubahan
+                        </button>
+                    @endif
+
                     @if($step < 3)
                         <button
                             type="button"
                             wire:click="nextStep"
-                            class="btn btn-primary btn-sm text-xs font-bold shadow-xs transition-transform active:scale-95"
+                            class="btn btn-primary btn-sm text-sm font-bold shadow-xs transition-transform active:scale-95"
                         >
                             Lanjut
                             <x-icon name="o-arrow-right" class="h-3.5 w-3.5" />
@@ -684,7 +695,7 @@
                         <button
                             type="submit"
                             form="campaign-form"
-                            class="btn btn-primary btn-sm text-xs font-bold shadow-xs transition-transform active:scale-95"
+                            class="btn btn-primary btn-sm text-sm font-bold shadow-xs transition-transform active:scale-95"
                         >
                             <x-icon name="o-check" class="h-4 w-4" />
                             {{ $campaignId ? 'Simpan Perubahan' : 'Buat Campaign' }}
@@ -702,12 +713,12 @@
                 <x-icon name="o-exclamation-triangle" class="h-6 w-6" />
             </div>
             <h3 class="text-base font-bold text-slate-900">Hapus Campaign?</h3>
-            <p class="text-xs text-slate-500 mt-1">
+            <p class="text-sm text-slate-500 mt-1">
                 Apakah Anda yakin ingin menghapus campaign <strong class="text-slate-800">{{ $deletingCampaignName }}</strong>?
             </p>
 
             @if($deletingCampaignKolsCount > 0)
-                <div class="mt-4 rounded-xl bg-rose-50/70 border border-rose-200/80 p-3 text-[11px] text-rose-800 text-left space-y-1">
+                <div class="mt-4 rounded-xl bg-rose-50/70 border border-rose-200/80 p-3 text-xs text-rose-800 text-left space-y-1">
                     <div class="font-bold flex items-center gap-1.5 text-rose-900">
                         <x-icon name="o-no-symbol" class="h-4 w-4 text-rose-600" />
                         <span>Penghapusan Ditolak</span>
@@ -722,7 +733,7 @@
                 <button
                     type="button"
                     wire:click="$set('showDeleteModal', false)"
-                    class="btn btn-ghost btn-sm text-xs font-semibold text-slate-600 transition-transform active:scale-95"
+                    class="btn btn-ghost btn-sm text-sm font-semibold text-slate-600 transition-transform active:scale-95"
                 >
                     Batal
                 </button>
@@ -730,7 +741,7 @@
                     <button
                         type="button"
                         wire:click="delete"
-                        class="btn btn-error btn-sm text-xs text-white font-bold shadow-xs transition-transform active:scale-95"
+                        class="btn btn-error btn-sm text-sm text-white font-bold shadow-xs transition-transform active:scale-95"
                     >
                         Ya, Hapus
                     </button>

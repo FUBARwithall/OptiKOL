@@ -3,10 +3,10 @@
     <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <h2 class="text-sm font-semibold text-slate-900">Kalender Tracking Kampanye & H+7</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Rentang jadwal kampanye berjalan, konten live, dan tenggat scraping H+7.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Rentang jadwal kampanye berjalan, konten live, dan tenggat scraping H+7.</p>
         </div>
 
-        <div class="inline-flex items-center gap-3 self-start sm:self-auto text-xs">
+        <div class="inline-flex items-center gap-3 self-start sm:self-auto text-sm">
             <div class="inline-flex items-center border border-slate-200 divide-x divide-slate-200 bg-white">
                 <button
                     type="button"
@@ -40,45 +40,45 @@
 
     {{-- ROW 2: UNDERLINE FILTER TABS & DEDICATED COLOR LEGEND --}}
     <div class="px-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-5 text-xs">
+        <div class="flex flex-wrap items-center gap-5 text-sm">
             <button
                 type="button"
                 wire:click="setTypeFilter('all')"
                 class="py-2.5 border-b-2 transition-colors {{ $typeFilter === 'all' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
             >
-                Semua <span class="font-mono text-[11px] text-slate-400">({{ array_sum($monthCounts) }})</span>
+                Semua <span class="font-mono text-xs text-slate-400">({{ array_sum($monthCounts) }})</span>
             </button>
             <button
                 type="button"
                 wire:click="setTypeFilter('campaign')"
                 class="py-2.5 border-b-2 transition-colors {{ $typeFilter === 'campaign' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
             >
-                Kampanye <span class="font-mono text-[11px] text-slate-400">({{ $monthCounts['campaign'] }})</span>
+                Kampanye <span class="font-mono text-xs text-slate-400">({{ $monthCounts['campaign'] }})</span>
             </button>
             <button
                 type="button"
                 wire:click="setTypeFilter('planned')"
                 class="py-2.5 border-b-2 transition-colors {{ $typeFilter === 'planned' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
             >
-                Target Posting <span class="font-mono text-[11px] text-slate-400">({{ $monthCounts['planned'] ?? 0 }})</span>
+                Target Posting <span class="font-mono text-xs text-slate-400">({{ $monthCounts['planned'] ?? 0 }})</span>
             </button>
             <button
                 type="button"
                 wire:click="setTypeFilter('scrape')"
                 class="py-2.5 border-b-2 transition-colors {{ $typeFilter === 'scrape' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
             >
-                H+7 Scrape <span class="font-mono text-[11px] text-slate-400">({{ $monthCounts['scrape'] }})</span>
+                H+7 Scrape <span class="font-mono text-xs text-slate-400">({{ $monthCounts['scrape'] }})</span>
             </button>
             <button
                 type="button"
                 wire:click="setTypeFilter('published')"
                 class="py-2.5 border-b-2 transition-colors {{ $typeFilter === 'published' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
             >
-                Konten Live <span class="font-mono text-[11px] text-slate-400">({{ $monthCounts['published'] }})</span>
+                Konten Live <span class="font-mono text-xs text-slate-400">({{ $monthCounts['published'] }})</span>
             </button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2 md:py-0 text-[11px] text-slate-600 font-mono">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2 md:py-0 text-xs text-slate-600 font-mono">
             <span class="inline-flex items-center gap-1.5">
                 <span class="inline-block w-3 h-2 bg-slate-800"></span> Kampanye Aktif
             </span>
@@ -104,7 +104,7 @@
     <div class="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-slate-200">
         {{-- 7-COL WEEK-BASED MONTH GRID --}}
         <div class="xl:col-span-8 p-4">
-            <div class="grid grid-cols-7 text-center text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400 pb-2">
+            <div class="grid grid-cols-7 text-center text-xs font-mono font-semibold uppercase tracking-wider text-slate-400 pb-2">
                 <div>Sen</div>
                 <div>Sel</div>
                 <div>Rab</div>
@@ -136,11 +136,11 @@
                                     class="min-w-0 min-h-[108px] p-1.5 text-left flex flex-col items-stretch justify-start overflow-hidden transition-colors {{ $cellBg }}"
                                 >
                                     <div class="flex items-center justify-between h-5 shrink-0">
-                                        <span class="font-mono text-[11px] leading-none {{ $day['isToday'] ? 'font-bold text-slate-900 underline underline-offset-4 decoration-2 decoration-slate-900' : ($day['inMonth'] ? 'font-medium text-slate-700' : 'text-slate-400') }}">
+                                        <span class="font-mono text-xs leading-none {{ $day['isToday'] ? 'font-bold text-slate-900 underline underline-offset-4 decoration-2 decoration-slate-900' : ($day['inMonth'] ? 'font-medium text-slate-700' : 'text-slate-400') }}">
                                             {{ $day['day'] }}
                                         </span>
                                         @if($day['isToday'])
-                                            <span class="text-[9px] font-mono uppercase tracking-wider text-slate-500">Hari ini</span>
+                                            <span class="text-xs font-mono uppercase tracking-wider text-slate-500">Hari ini</span>
                                         @endif
                                     </div>
 
@@ -159,13 +159,13 @@
                                                         default => 'bg-slate-700 text-white',
                                                     };
                                                 @endphp
-                                                <div class="h-[18px] px-1.5 truncate text-[10px] font-medium leading-[18px] {{ $boxClass }}">
+                                                <div class="h-[18px] px-1.5 truncate text-xs font-medium leading-[18px] {{ $boxClass }}">
                                                     {{ $ev['short'] }}
                                                 </div>
                                             @endforeach
 
                                             @if(count($day['events']) > 2)
-                                                <div class="text-[10px] font-mono text-slate-500 pl-0.5 truncate">
+                                                <div class="text-xs font-mono text-slate-500 pl-0.5 truncate">
                                                     +{{ count($day['events']) - 2 }} lainnya
                                                 </div>
                                             @endif
@@ -192,7 +192,7 @@
                                             type="button"
                                             wire:click="selectDate('{{ $bar['focusDate'] }}')"
                                             style="grid-column: {{ $bar['colStart'] }} / span {{ $bar['colSpan'] }};"
-                                            class="pointer-events-auto h-[18px] px-2 text-left text-[10px] font-medium leading-[18px] truncate transition-colors {{ $barStyleClass }} {{ $edgePadding }}"
+                                            class="pointer-events-auto h-[18px] px-2 text-left text-xs font-medium leading-[18px] truncate transition-colors {{ $barStyleClass }} {{ $edgePadding }}"
                                             title="{{ $bar['name'] }} ({{ strtoupper($bar['status']) }})"
                                         >
                                             {{ $bar['name'] }}
@@ -211,14 +211,14 @@
             <div>
                 <div class="flex items-baseline justify-between pb-2.5 border-b border-slate-200">
                     <div>
-                        <p class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Agenda Tanggal</p>
+                        <p class="text-xs font-mono uppercase tracking-wider text-slate-400">Agenda Tanggal</p>
                         <h3 class="text-sm font-bold text-slate-900 mt-0.5">{{ $selectedDateLabel }}</h3>
                     </div>
-                    <span class="font-mono text-[11px] text-slate-500">{{ count($selectedEvents) }} item</span>
+                    <span class="font-mono text-xs text-slate-500">{{ count($selectedEvents) }} item</span>
                 </div>
 
                 @if(empty($selectedEvents))
-                    <div class="py-8 text-center text-xs text-slate-400">
+                    <div class="py-8 text-center text-sm text-slate-400">
                         Tidak ada jadwal atau kampanye aktif pada tanggal ini.
                     </div>
                 @else
@@ -233,14 +233,14 @@
                                 };
                             @endphp
                             <div class="py-3 space-y-1">
-                                <div class="text-[10px] font-mono font-semibold {{ $toneText }}">
+                                <div class="text-xs font-mono font-semibold {{ $toneText }}">
                                     {{ $ev['glyph'] }} {{ $ev['meta'] }}
                                 </div>
-                                <div class="text-xs font-semibold text-slate-900 leading-snug">{{ $ev['title'] }}</div>
+                                <div class="text-sm font-semibold text-slate-900 leading-snug">{{ $ev['title'] }}</div>
                                 @if(! empty($ev['period']))
-                                    <div class="text-[11px] font-mono text-slate-400">{{ $ev['period'] }}</div>
+                                    <div class="text-xs font-mono text-slate-400">{{ $ev['period'] }}</div>
                                 @endif
-                                <div class="flex items-center gap-3 pt-0.5 text-[11px]">
+                                <div class="flex items-center gap-3 pt-0.5 text-xs">
                                     <a href="{{ $ev['url'] }}" class="font-medium text-slate-700 hover:text-slate-900 underline underline-offset-2 decoration-slate-300">
                                         Buka Detail &rarr;
                                     </a>
@@ -258,10 +258,10 @@
 
             {{-- UPCOMING THIS MONTH --}}
             <div class="pt-3 border-t border-slate-200">
-                <p class="text-[10px] font-mono uppercase tracking-wider text-slate-400 pb-2">Jadwal Terdekat Bulan Ini</p>
+                <p class="text-xs font-mono uppercase tracking-wider text-slate-400 pb-2">Jadwal Terdekat Bulan Ini</p>
 
                 @if(empty($upcomingEvents))
-                    <p class="text-xs text-slate-400 py-2">Tidak ada agenda mendatang di bulan ini.</p>
+                    <p class="text-sm text-slate-400 py-2">Tidak ada agenda mendatang di bulan ini.</p>
                 @else
                     <div class="divide-y divide-slate-100">
                         @foreach($upcomingEvents as $up)
@@ -271,10 +271,10 @@
                                 class="w-full text-left py-2 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2"
                             >
                                 <div class="min-w-0">
-                                    <div class="text-xs font-medium text-slate-800 truncate">{{ $up['short'] }}</div>
-                                    <div class="text-[10px] font-mono text-slate-400 truncate">{{ $up['meta'] }}</div>
+                                    <div class="text-sm font-medium text-slate-800 truncate">{{ $up['short'] }}</div>
+                                    <div class="text-xs font-mono text-slate-400 truncate">{{ $up['meta'] }}</div>
                                 </div>
-                                <span class="font-mono text-[11px] text-slate-500 shrink-0">{{ $up['date_label'] }}</span>
+                                <span class="font-mono text-xs text-slate-500 shrink-0">{{ $up['date_label'] }}</span>
                             </button>
                         @endforeach
                     </div>

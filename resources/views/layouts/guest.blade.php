@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'OptiKOL - Torch KOL Decision Platform') }}</title>
+        <title>{{ config('app.name', 'OptiKOL - KOL Decision Platform') }}</title>
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -21,8 +21,8 @@
                     <span class="tracking-tight text-slate-900 font-extrabold text-2xl">
                         Opti<span class="text-primary font-black">KOL</span>
                     </span>
-                    <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400">
-                        Torch KOL Decision Platform
+                    <span class="text-xs font-mono uppercase tracking-widest text-slate-400">
+                        KOL Decision Platform
                     </span>
                 </a>
             </div>
@@ -31,7 +31,7 @@
                 {{ $slot }}
             </div>
 
-            <div class="mt-6 text-center text-[11px] font-mono text-slate-400">
+            <div class="mt-6 text-center text-xs font-mono text-slate-400">
                 <a href="/" wire:navigate class="hover:text-slate-600 transition-colors">&larr; Kembali ke Beranda</a>
             </div>
         </div>

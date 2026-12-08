@@ -39,8 +39,8 @@ new #[Layout('layouts.guest')] class extends Component
 
 <div class="space-y-5">
     <div class="space-y-1">
-        <h1 class="text-xl font-black tracking-tight text-slate-900">Masuk ke OptiKOL</h1>
-        <p class="text-xs text-slate-500">Gunakan akun tim Torch atau akun Creator Portal Anda.</p>
+        <h1 class="text-lg font-black tracking-tight text-slate-900">Masuk ke OptiKOL</h1>
+        <p class="text-sm text-slate-500">Gunakan akun tim internal atau akun Creator Portal Anda.</p>
     </div>
 
     <!-- Session Status -->
@@ -49,7 +49,7 @@ new #[Layout('layouts.guest')] class extends Component
     <form wire:submit="login" class="space-y-4">
         <!-- Email Address -->
         <div>
-            <label for="email" class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+            <label for="email" class="block text-sm font-semibold text-slate-700 mb-1">Email</label>
             <input
                 wire:model="form.email"
                 id="email"
@@ -59,31 +59,42 @@ new #[Layout('layouts.guest')] class extends Component
                 autofocus
                 autocomplete="username"
                 placeholder="nama@gmail.com"
-                class="input input-bordered input-sm w-full text-xs h-10"
+                class="input input-bordered input-sm w-full text-sm h-10"
             />
             <x-input-error :messages="$errors->get('form.email')" class="mt-1.5" />
         </div>
 
         <!-- Password -->
-        <div>
+        <div x-data="{ show: false }">
             <div class="flex items-center justify-between mb-1">
-                <label for="password" class="block text-xs font-semibold text-slate-700">Kata Sandi</label>
+                <label for="password" class="block text-sm font-semibold text-slate-700">Kata Sandi</label>
                 @if (Route::has('password.request'))
-                    <a class="text-[11px] font-medium text-slate-500 hover:text-primary transition-colors" href="{{ route('password.request') }}" wire:navigate>
+                    <a class="text-xs font-medium text-slate-500 hover:text-primary transition-colors" href="{{ route('password.request') }}" wire:navigate>
                         Lupa kata sandi?
                     </a>
                 @endif
             </div>
-            <input
-                wire:model="form.password"
-                id="password"
-                type="password"
-                name="password"
-                required
-                autocomplete="current-password"
-                placeholder="Masukkan kata sandi"
-                class="input input-bordered input-sm w-full text-xs h-10"
-            />
+            <div class="relative">
+                <input
+                    wire:model="form.password"
+                    id="password"
+                    x-bind:type="show ? 'text' : 'password'"
+                    name="password"
+                    required
+                    autocomplete="current-password"
+                    placeholder="Masukkan kata sandi"
+                    class="input input-bordered input-sm w-full pr-10 text-sm h-10"
+                />
+                <button
+                    type="button"
+                    x-on:click="show = !show"
+                    class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700"
+                    title="Tampilkan / Sembunyikan kata sandi"
+                >
+                    <x-icon x-show="!show" name="o-eye" class="h-4 w-4" />
+                    <x-icon x-show="show" x-cloak name="o-eye-slash" class="h-4 w-4" />
+                </button>
+            </div>
             <x-input-error :messages="$errors->get('form.password')" class="mt-1.5" />
         </div>
 
@@ -91,16 +102,16 @@ new #[Layout('layouts.guest')] class extends Component
         <div>
             <label for="remember" class="inline-flex items-center gap-2 cursor-pointer select-none">
                 <input wire:model="form.remember" id="remember" type="checkbox" class="checkbox checkbox-xs checkbox-primary" name="remember">
-                <span class="text-xs text-slate-600">Ingat saya di perangkat ini</span>
+                <span class="text-sm text-slate-600">Ingat saya di perangkat ini</span>
             </label>
         </div>
 
-        <button type="submit" class="btn btn-primary w-full text-xs font-semibold h-10">
+        <button type="submit" class="btn btn-primary w-full text-sm font-semibold h-10">
             Masuk
         </button>
 
         @if (Route::has('register'))
-            <p class="text-center text-xs text-slate-500 pt-1">
+            <p class="text-center text-sm text-slate-500 pt-1">
                 Belum punya akun?
                 <a href="{{ route('register') }}" wire:navigate class="font-semibold text-primary hover:underline">
                     Daftar sekarang

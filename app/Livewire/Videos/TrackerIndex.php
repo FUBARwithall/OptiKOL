@@ -46,6 +46,11 @@ class TrackerIndex extends Component
 
     public function triggerScrape(string $contentId): void
     {
+        if (! app(\App\Services\Scraper\ProfileScraperService::class)->hasConfiguredToken()) {
+            $this->error('Token Apify belum dikonfigurasi. Silakan isi di menu Pengaturan API.');
+            return;
+        }
+
         $content = Content::with('campaignKol.kol')->find($contentId);
         if (! $content) {
             $this->error('Konten tidak ditemukan.');

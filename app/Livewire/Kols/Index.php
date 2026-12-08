@@ -9,16 +9,20 @@ use App\Models\KolNote;
 use App\Models\KolSocial;
 use App\Models\Persona;
 use App\Models\Product;
+use App\Services\KolRecommendationService;
 use App\Services\Scraper\ProfileScraperService;
 use App\Services\Scraper\ScrapeDispatcher;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Mary\Traits\Toast;
 
 class Index extends Component
 {
-    use WithPagination, Toast;
+    use WithPagination, WithFileUploads, Toast;
 
     public string $search = '';
     public array $platformFilter = [];
@@ -103,8 +107,12 @@ class Index extends Component
     public bool $isEditing = false;
     public ?string $editingKolId = null;
     public string $name = '';
-    public string $real_name = '';
-    public string $persona = '';
+    public $avatar = null;
+    public ?string $existingAvatarUrl = null;
+    public bool $removeExistingAvatar = false;
+    public ?string $real_name = '';
+    public ?string $email = '';
+    public ?string $persona = '';
     public array $selectedPersonaIds = [];
     public array $selectedProductIds = [];
     /** @var array<int, array{platform:string, username:string, rate_card:?float}> */
@@ -114,12 +122,12 @@ class Index extends Component
     // Kept for backwards compatibility with existing Livewire callers.
     public string $platform = 'tiktok';
     public string $username = '';
-    public string $phone = '';
-    public float $rate_card = 0;
+    public ?string $phone = '';
+    public $rate_card = 0;
 
-    // Torch Curations & Shipping
-    public string $torch_product_1 = '';
-    public string $torch_product_2 = '';
+    // Brand Curations & Shipping
+    public ?string $featured_product_1 = '';
+    public ?string $featured_product_2 = '';
     public bool $product_shipping_checklist = false;
 
     // Manual Fallback inputs (Accordion / optional override)
@@ -176,6 +184,7 @@ class Index extends Component
     {
         return [
             'name' => 'required|string|max:255',
+            'email' => 'nullable|string|lowercase|email|max:255',
             'accounts' => 'required|array|min:1|max:3',
             'accounts.*.platform' => 'required|in:instagram,tiktok,youtube|distinct',
             'accounts.*.username' => 'required|string|max:100',
@@ -183,7 +192,13 @@ class Index extends Component
             'rate_card' => 'nullable|numeric|min:0',
             'manual_followers' => 'nullable|integer|min:0',
             'manual_avg_views' => 'nullable|numeric|min:0',
+            'avatar' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ];
+    }
+
+    protected function ensureAdmin(): void
+    {
+        abort_unless(Auth::user()?->role === 'admin' && Auth::user()?->isApproved(), 403);
     }
 
     public function addPlatform(): void
@@ -229,10 +244,11 @@ class Index extends Component
     public function openCreateModal(): void
     {
         $this->reset([
-            'name', 'real_name', 'persona', 'platform', 'username', 'phone', 'rate_card',
+            'name', 'email', 'real_name', 'persona', 'platform', 'username', 'phone', 'rate_card',
             'manual_followers', 'manual_avg_views', 'showFallback',
-            'torch_product_1', 'torch_product_2', 'product_shipping_checklist',
-            'selectedPersonaIds', 'selectedProductIds', 'isEditing', 'editingKolId'
+            'featured_product_1', 'featured_product_2', 'product_shipping_checklist',
+            'selectedPersonaIds', 'selectedProductIds', 'isEditing', 'editingKolId',
+            'avatar', 'existingAvatarUrl', 'removeExistingAvatar'
         ]);
         $this->accounts = [['platform' => 'tiktok', 'username' => '', 'rate_card' => null]];
         $this->isEditing = false;
@@ -244,16 +260,35 @@ class Index extends Component
         $this->showCreateModal = true;
     }
 
+    protected function parseCleanRupiah(mixed $raw): ?float
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (is_int($raw) || is_float($raw)) {
+            return max(0.0, (float) $raw);
+        }
+        $cleaned = preg_replace('/[^\d]/', '', (string) $raw);
+
+        return $cleaned !== '' ? (float) $cleaned : null;
+    }
+
     public function openEditModal(string $kolId): void
     {
-        $kol = Kol::with(['socials', 'personas', 'products'])->findOrFail($kolId);
+        $this->ensureAdmin();
+
+        $kol = Kol::with(['user', 'socials', 'personas', 'products'])->findOrFail($kolId);
         $this->editingKolId = $kol->id;
         $this->isEditing = true;
 
         $this->name = $kol->name;
+        $this->email = (string) ($kol->user?->email ?? $kol->email ?? '');
+        $this->avatar = null;
+        $this->existingAvatarUrl = $kol->avatarUrl();
+        $this->removeExistingAvatar = false;
         $this->real_name = $kol->real_name ?? '';
         $this->phone = $kol->phone ?? '';
-        $this->rate_card = (float) ($kol->rate_card ?? 0);
+        $this->rate_card = $kol->rate_card > 0 ? number_format((float) $kol->rate_card, 0, ',', '.') : '';
         $this->product_shipping_checklist = (bool) $kol->product_shipping_checklist;
 
         $this->selectedPersonaIds = $kol->personas->pluck('id')->toArray();
@@ -264,7 +299,7 @@ class Index extends Component
             $this->accounts = $kol->socials->map(fn ($social) => [
                 'platform' => $social->platform,
                 'username' => $social->username,
-                'rate_card' => $social->rate_card ? (float) $social->rate_card : null,
+                'rate_card' => $social->rate_card > 0 ? number_format((float) $social->rate_card, 0, ',', '.') : null,
             ])->toArray();
         } else {
             $this->accounts = [['platform' => 'tiktok', 'username' => '', 'rate_card' => null]];
@@ -287,6 +322,8 @@ class Index extends Component
 
     public function confirmRemovePlatforms(): void
     {
+        $this->ensureAdmin();
+
         $this->showRemovePlatformsModal = false;
         $this->confirmingPlatformRemoval = true;
 
@@ -310,10 +347,31 @@ class Index extends Component
             ];
         }
 
-        $this->validate();
+        $this->email = $this->email !== null ? mb_strtolower(trim($this->email)) : '';
+        $this->rate_card = $this->parseCleanRupiah($this->rate_card) ?? 0;
 
         if ($this->isEditing && $this->editingKolId) {
-            $kol = Kol::with('socials')->findOrFail($this->editingKolId);
+            $this->ensureAdmin();
+            $editingKol = Kol::with('user')->findOrFail($this->editingKolId);
+
+            $rules = $this->rules();
+            $rules['email'] = $editingKol->user_id
+                ? ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($editingKol->user_id)]
+                : ['nullable', 'string', 'lowercase', 'email', 'max:255'];
+
+            $this->validate($rules, [
+                'email.required' => 'Email wajib diisi karena KOL ini sudah tertaut ke akun portal.',
+                'email.email' => 'Format email tidak valid.',
+                'email.unique' => 'Email tersebut sudah digunakan oleh akun lain.',
+            ]);
+        } else {
+            $this->validate();
+        }
+
+        $baseRateCard = (float) $this->rate_card;
+
+        if ($this->isEditing && $this->editingKolId) {
+            $kol = Kol::with(['socials', 'user'])->findOrFail($this->editingKolId);
 
             $platforms = collect($this->accounts)
                 ->pluck('platform')
@@ -335,11 +393,50 @@ class Index extends Component
 
             $this->confirmingPlatformRemoval = false;
 
+            $kolAvatarPath = $kol->avatar_path;
+            $linkedUser = $kol->user;
+
+            if ($this->removeExistingAvatar) {
+                if ($linkedUser && $linkedUser->avatar_path && Storage::disk('public')->exists($linkedUser->avatar_path)) {
+                    Storage::disk('public')->delete($linkedUser->avatar_path);
+                }
+                if ($kolAvatarPath && Storage::disk('public')->exists($kolAvatarPath)) {
+                    Storage::disk('public')->delete($kolAvatarPath);
+                }
+                $linkedUser?->update(['avatar_path' => null]);
+                $kolAvatarPath = null;
+            }
+
+            if ($this->avatar) {
+                if ($linkedUser) {
+                    if ($linkedUser->avatar_path && Storage::disk('public')->exists($linkedUser->avatar_path)) {
+                        Storage::disk('public')->delete($linkedUser->avatar_path);
+                    }
+                    $linkedUser->update(['avatar_path' => $this->avatar->store('avatars/users', 'public')]);
+                    if ($kolAvatarPath && Storage::disk('public')->exists($kolAvatarPath)) {
+                        Storage::disk('public')->delete($kolAvatarPath);
+                    }
+                    $kolAvatarPath = null;
+                } else {
+                    if ($kolAvatarPath && Storage::disk('public')->exists($kolAvatarPath)) {
+                        Storage::disk('public')->delete($kolAvatarPath);
+                    }
+                    $kolAvatarPath = $this->avatar->store('avatars/kols', 'public');
+                }
+            }
+
+            $cleanEmail = $this->email !== '' ? $this->email : null;
+            if ($linkedUser && $cleanEmail !== null && $linkedUser->email !== $cleanEmail) {
+                $linkedUser->update(['email' => $cleanEmail]);
+            }
+
             $kol->update([
                 'name' => $this->name,
+                'email' => $cleanEmail,
+                'avatar_path' => $kolAvatarPath,
                 'real_name' => $this->real_name ?: null,
-                'phone' => $this->phone,
-                'rate_card' => $this->rate_card > 0 ? $this->rate_card : 0,
+                'phone' => $this->phone ?: null,
+                'rate_card' => $baseRateCard,
                 'product_shipping_checklist' => $this->product_shipping_checklist,
             ]);
 
@@ -349,7 +446,7 @@ class Index extends Component
             foreach ($this->accounts as $account) {
                 $platform = strtolower($account['platform']);
                 $cleanUsername = ltrim(trim($account['username']), '@');
-                $customRate = isset($account['rate_card']) && is_numeric($account['rate_card']) ? (float)$account['rate_card'] : null;
+                $customRate = $this->parseCleanRupiah($account['rate_card'] ?? null);
 
                 $baseUrl = match ($platform) {
                     'tiktok' => "https://www.tiktok.com/@{$cleanUsername}",
@@ -359,7 +456,7 @@ class Index extends Component
                 };
 
                 if ($existingSocial = $existingSocials->get($platform)) {
-                    $effectiveRate = $customRate ?? ($this->rate_card > 0 ? $this->rate_card : null);
+                    $effectiveRate = $customRate ?? ($baseRateCard > 0 ? $baseRateCard : null);
                     $avgCpm = ($effectiveRate > 0 && $existingSocial->avg_views > 0)
                         ? round(($effectiveRate / $existingSocial->avg_views) * 1000, 2)
                         : $existingSocial->cpm_calculated;
@@ -430,10 +527,11 @@ class Index extends Component
             }
 
             $this->reset([
-                'name', 'real_name', 'persona', 'platform', 'username', 'phone', 'rate_card',
+                'name', 'email', 'real_name', 'persona', 'platform', 'username', 'phone', 'rate_card',
                 'manual_followers', 'manual_avg_views', 'showFallback',
-                'torch_product_1', 'torch_product_2', 'product_shipping_checklist',
-                'selectedPersonaIds', 'selectedProductIds', 'isEditing', 'editingKolId', 'editingPrimaryPlatform'
+                'featured_product_1', 'featured_product_2', 'product_shipping_checklist',
+                'selectedPersonaIds', 'selectedProductIds', 'isEditing', 'editingKolId', 'editingPrimaryPlatform',
+                'avatar', 'existingAvatarUrl', 'removeExistingAvatar'
             ]);
             $this->accounts = [['platform' => 'tiktok', 'username' => '', 'rate_card' => null]];
             $this->showCreateModal = false;
@@ -445,15 +543,19 @@ class Index extends Component
             return;
         }
 
-        // 1. Save Base KOL Personal Info & Torch Kurasi
+        // 1. Save Base KOL Personal Info & Kurasi Internal
+        $kolAvatarPath = $this->avatar ? $this->avatar->store('avatars/kols', 'public') : null;
+
         $kol = Kol::create([
             'name' => $this->name,
+            'email' => $this->email !== '' ? $this->email : null,
+            'avatar_path' => $kolAvatarPath,
             'real_name' => $this->real_name ?: null,
-            'phone' => $this->phone,
+            'phone' => $this->phone ?: null,
             'persona' => $this->persona ?: null,
-            'rate_card' => $this->rate_card > 0 ? $this->rate_card : 0,
-            'torch_product_1' => $this->torch_product_1 ?: null,
-            'torch_product_2' => $this->torch_product_2 ?: null,
+            'rate_card' => $baseRateCard,
+            'featured_product_1' => $this->featured_product_1 ?: null,
+            'featured_product_2' => $this->featured_product_2 ?: null,
             'product_shipping_checklist' => $this->product_shipping_checklist,
         ]);
 
@@ -465,7 +567,7 @@ class Index extends Component
             $isPrimary = $index === 0;
             $platform = strtolower($account['platform']);
             $cleanUsername = ltrim(trim($account['username']), '@');
-            $customRate = isset($account['rate_card']) && is_numeric($account['rate_card']) ? (float)$account['rate_card'] : null;
+            $customRate = $this->parseCleanRupiah($account['rate_card'] ?? null);
             $baseUrl = match ($platform) {
                 'tiktok' => "https://www.tiktok.com/@{$cleanUsername}",
                 'instagram' => "https://www.instagram.com/{$cleanUsername}",
@@ -473,7 +575,7 @@ class Index extends Component
                 default => "https://{$platform}.com/{$cleanUsername}",
             };
 
-            $effectiveRate = $customRate ?? ($this->rate_card > 0 ? $this->rate_card : null);
+            $effectiveRate = $customRate ?? ($baseRateCard > 0 ? $baseRateCard : null);
             $followerCount = $isPrimary ? (int) ($this->manual_followers ?? 0) : 0;
             $avgViews = $isPrimary ? (float) ($this->manual_avg_views ?? 0) : 0;
             $avgCpm = ($effectiveRate > 0 && $avgViews > 0)
@@ -527,10 +629,11 @@ class Index extends Component
         }
 
         $this->reset([
-            'name', 'real_name', 'persona', 'platform', 'username', 'phone', 'rate_card',
+            'name', 'email', 'real_name', 'persona', 'platform', 'username', 'phone', 'rate_card',
             'manual_followers', 'manual_avg_views', 'showFallback',
-            'torch_product_1', 'torch_product_2', 'product_shipping_checklist',
-            'selectedPersonaIds', 'selectedProductIds', 'editingPrimaryPlatform'
+            'featured_product_1', 'featured_product_2', 'product_shipping_checklist',
+            'selectedPersonaIds', 'selectedProductIds', 'editingPrimaryPlatform',
+            'avatar', 'existingAvatarUrl', 'removeExistingAvatar'
         ]);
         $this->accounts = [['platform' => 'tiktok', 'username' => '', 'rate_card' => null]];
         $this->showCreateModal = false;
@@ -550,6 +653,11 @@ class Index extends Component
     public function syncScrape(string $kolId): void
     {
         abort_unless(Auth::check(), 403);
+
+        if (! app(ProfileScraperService::class)->hasConfiguredToken()) {
+            $this->error('Token Apify belum dikonfigurasi. Silakan isi di menu Pengaturan API.');
+            return;
+        }
 
         $kol = Kol::with('socials')->find($kolId);
 
@@ -599,14 +707,25 @@ class Index extends Component
 
     public function confirmDelete(string $id): void
     {
+        $this->ensureAdmin();
+
         $kol = Kol::findOrFail($id);
         $this->deletingKolId = $kol->id;
         $this->deletingKolName = $kol->name;
         $this->showDeleteModal = true;
     }
 
+    public function removeKolAvatar(): void
+    {
+        $this->avatar = null;
+        $this->existingAvatarUrl = null;
+        $this->removeExistingAvatar = true;
+    }
+
     public function deleteKol(?string $id = null): void
     {
+        $this->ensureAdmin();
+
         $targetId = $id ?: $this->deletingKolId;
         if (!$targetId) {
             return;
@@ -614,6 +733,9 @@ class Index extends Component
 
         $kol = Kol::findOrFail($targetId);
         $name = $kol->name;
+        if ($kol->avatar_path && Storage::disk('public')->exists($kol->avatar_path)) {
+            Storage::disk('public')->delete($kol->avatar_path);
+        }
         $kol->delete();
 
         if ($this->activeKol?->id === $targetId) {
@@ -675,7 +797,7 @@ class Index extends Component
 
     public function render()
     {
-        $query = Kol::with(['socials', 'notes'])
+        $query = Kol::with(['user', 'socials', 'notes'])
             ->when($this->search, function ($q) {
                 $term = '%' . mb_strtolower(trim($this->search)) . '%';
 
@@ -719,10 +841,28 @@ class Index extends Component
             ? CampaignKol::where('kol_id', $this->assignKolId)->pluck('campaign_id')->all()
             : [];
 
-        $availableCampaigns = Campaign::whereIn('status', ['draft', 'active'])
+        $assignKol = $this->assignKolId
+            ? Kol::with(['personas', 'products', 'socials.contents'])->find($this->assignKolId)
+            : null;
+        $recService = $assignKol ? app(KolRecommendationService::class) : null;
+
+        $availableCampaigns = Campaign::with('products')
+            ->withSum('campaignKols as allocated_budget', 'agreed_rate')
+            ->whereIn('status', ['draft', 'active'])
             ->when(!empty($assignedCampaignIds), fn($q) => $q->whereNotIn('id', $assignedCampaignIds))
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->map(function (Campaign $camp) use ($assignKol, $recService) {
+                $camp->remaining_budget = (float) $camp->budget - (float) ($camp->allocated_budget ?? 0);
+                $camp->fit_score = ($assignKol && $recService)
+                    ? $recService->calculateKolScore($assignKol, $camp)['total']
+                    : null;
+                return $camp;
+            });
+
+        if ($assignKol) {
+            $availableCampaigns = $availableCampaigns->sortByDesc('fit_score')->values();
+        }
 
         return view('livewire.kols.index', [
             'kols' => $query->paginate($perPage),

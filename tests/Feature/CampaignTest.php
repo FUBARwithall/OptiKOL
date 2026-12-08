@@ -95,13 +95,23 @@ test('user can edit campaign and update product sync', function () {
 
     Livewire::test(CampaignIndex::class)
         ->call('openEditModal', $campaign->id)
+        ->assertSet('showModal', true)
+        ->assertSet('step', 1)
         ->assertSet('name', 'Initial Campaign Name')
         ->assertSet('budget', '5.000.000')
         ->set('name', 'Updated Campaign Name')
         ->set('budget', '7.500.000')
+        ->call('nextStep')
+        ->assertHasNoErrors()
+        ->assertSet('showModal', true)
+        ->assertSet('step', 2)
         ->set('selected_product_ids', [$product2->id])
+        ->call('nextStep')
+        ->assertSet('showModal', true)
+        ->assertSet('step', 3)
         ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSet('showModal', false);
 
     $campaign->refresh();
     expect($campaign->name)->toBe('Updated Campaign Name');
@@ -246,4 +256,51 @@ test('campaign status can be updated directly via dropdown', function () {
         ->assertHasNoErrors();
 
     expect($campaign->fresh()->status)->toBe('active');
+});
+
+test('campaign can be edited from detail show page and respects lock', function () {
+    $user = User::factory()->create(['role' => 'admin']);
+    $product = Product::create([
+        'name' => 'Serum Brightening',
+        'category' => 'Skincare',
+        'price' => 149000,
+    ]);
+
+    $campaign = Campaign::create([
+        'created_by' => $user->id,
+        'name' => 'Campaign Awal',
+        'budget' => 10000000,
+        'status' => 'draft',
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test(\App\Livewire\Campaigns\Show::class, ['campaignId' => $campaign->id])
+        ->call('openEditModal')
+        ->assertSet('showEditModal', true)
+        ->set('editName', 'Campaign Diperbarui')
+        ->set('editBudget', '25.000.000')
+        ->set('editTargetViews', '500.000')
+        ->set('editTargetEr', '4,5')
+        ->set('editStatus', 'active')
+        ->set('editObjective', 'Meningkatkan awareness produk')
+        ->set('editProductIds', [$product->id])
+        ->call('saveCampaign')
+        ->assertHasNoErrors()
+        ->assertSet('showEditModal', false);
+
+    $fresh = $campaign->fresh('products');
+    expect($fresh->name)->toBe('Campaign Diperbarui');
+    expect((float) $fresh->budget)->toBe(25000000.0);
+    expect($fresh->target_views)->toBe(500000);
+    expect((float) $fresh->target_er)->toBe(4.5);
+    expect($fresh->status)->toBe('active');
+    expect($fresh->products->pluck('id')->all())->toBe([$product->id]);
+
+    // Locked campaign cannot open edit modal on Show page
+    $fresh->update(['status' => 'completed']);
+
+    Livewire::test(\App\Livewire\Campaigns\Show::class, ['campaignId' => $campaign->id])
+        ->call('openEditModal')
+        ->assertSet('showEditModal', false);
 });

@@ -2,16 +2,16 @@
     {{-- HEADER & ACTIONS --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/60">
         <div>
-            <div class="flex items-center gap-2 text-[11px] font-mono tracking-wider text-slate-400 uppercase">
+            <div class="flex items-center gap-2 text-xs font-mono tracking-wider text-slate-400 uppercase">
                 <span>Master Data / Produk</span>
                 <span>&middot;</span>
                 <span class="font-bold text-slate-600">{{ $totalCount }} Produk</span>
             </div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900 mt-1">
-                Katalog Produk Torch
+                Katalog Produk
             </h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Daftar produk sampel dan seeding Torch yang direkomendasikan untuk kolaborasi dan kurasi KOL.
+            <p class="text-sm sm:text-sm text-slate-500 mt-0.5">
+                Daftar produk sampel dan seeding yang direkomendasikan untuk kolaborasi dan kurasi KOL.
             </p>
         </div>
 
@@ -22,7 +22,7 @@
 
     {{-- KPI METRICS CARDS --}}
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <x-stat-card label="Total Produk" :value="number_format($totalCount)" sub="Item katalog Torch" />
+        <x-stat-card label="Total Produk" :value="number_format($totalCount)" sub="Item katalog" />
         <x-stat-card label="Aktif" :value="number_format($activeCount)" sub="Tersedia untuk sampling" />
         <x-stat-card label="Kategori" :value="count($categories)" sub="Kategori lini produk" />
     </div>
@@ -36,19 +36,19 @@
                     type="text"
                     wire:model.live.debounce.300ms="search"
                     placeholder="Cari nama produk, SKU, kategori..."
-                    class="input input-bordered input-sm w-full pl-9 text-xs"
+                    class="input input-bordered input-sm w-full pl-9 text-sm"
                 />
             </div>
 
             <div class="flex items-center gap-2 w-full sm:w-auto">
-                <select wire:model.live="categoryFilter" class="select select-bordered select-sm text-xs">
+                <select wire:model.live="categoryFilter" class="select select-bordered select-sm text-sm">
                     <option value="">Semua Kategori</option>
                     @foreach($categories as $cat)
                         <option value="{{ $cat }}">{{ $cat }}</option>
                     @endforeach
                 </select>
 
-                <select wire:model.live="statusFilter" class="select select-bordered select-sm text-xs">
+                <select wire:model.live="statusFilter" class="select select-bordered select-sm text-sm">
                     <option value="">Semua Status</option>
                     <option value="1">Aktif</option>
                     <option value="0">Nonaktif</option>
@@ -58,11 +58,11 @@
     </div>
 
     {{-- TABLE --}}
-    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
-        <div class="overflow-x-auto">
+    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-visible">
+        <div class="overflow-x-auto lg:overflow-visible">
             <table class="table table-sm w-full">
                 <thead>
-                    <tr class="border-b border-slate-100 bg-slate-50/75 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr class="border-b border-slate-100 bg-slate-50/75 text-xs font-bold uppercase tracking-wider text-slate-500">
                         <th class="py-3 px-4 text-left">Nama Produk</th>
                         <th class="py-3 px-4 text-center">SKU</th>
                         <th class="py-3 px-4 text-center">Kategori</th>
@@ -72,20 +72,32 @@
                         <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-xs text-slate-600">
+                <tbody class="divide-y divide-slate-100 text-sm text-slate-600">
                     @forelse($products as $product)
                         <tr class="hover:bg-slate-50/50 transition-colors">
                             <td class="py-3 px-4 text-left">
-                                <div class="font-bold text-slate-900">{{ $product->name }}</div>
-                                @if($product->description)
-                                    <div class="text-[11px] text-slate-400 truncate max-w-xs" title="{{ $product->description }}">
-                                        {{ $product->description }}
+                                <div class="flex items-center gap-3">
+                                    @php $productImageUrl = $product->imageUrl(); @endphp
+                                    @if($productImageUrl)
+                                        <img src="{{ $productImageUrl }}" alt="{{ $product->name }}" class="h-10 w-10 shrink-0 rounded-lg object-cover border border-slate-200/80" />
+                                    @else
+                                        <div class="h-10 w-10 shrink-0 rounded-lg bg-slate-100 text-slate-400 border border-slate-200/80 flex items-center justify-center">
+                                            <x-icon name="o-cube" class="w-4 h-4" />
+                                        </div>
+                                    @endif
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-slate-900">{{ $product->name }}</div>
+                                        @if($product->description)
+                                            <div class="text-xs text-slate-400 truncate max-w-xs" title="{{ $product->description }}">
+                                                {{ $product->description }}
+                                            </div>
+                                        @endif
                                     </div>
-                                @endif
+                                </div>
                             </td>
                             <td class="py-3 px-4 text-center">
                                 @if($product->sku)
-                                    <span class="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                                    <span class="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
                                         {{ $product->sku }}
                                     </span>
                                 @else
@@ -94,7 +106,7 @@
                             </td>
                             <td class="py-3 px-4 text-center">
                                 @if($product->category)
-                                    <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                    <span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                                         {{ $product->category }}
                                     </span>
                                 @else
@@ -105,7 +117,7 @@
                                 {{ $product->price ? 'Rp' . number_format($product->price, 0, ',', '.') : '—' }}
                             </td>
                             <td class="py-3 px-4 text-center">
-                                <span class="font-mono text-xs {{ $product->kols_count > 0 ? 'text-primary font-bold' : 'text-slate-400' }}">
+                                <span class="font-mono text-sm {{ $product->kols_count > 0 ? 'text-primary font-bold' : 'text-slate-400' }}">
                                     {{ $product->kols_count }} KOL
                                 </span>
                             </td>
@@ -122,7 +134,7 @@
                                 </button>
                             </td>
                             <td class="py-3 px-4 text-right">
-                                <div class="dropdown dropdown-end {{ $loop->iteration > ($loop->count - 3) ? 'dropdown-top' : '' }}">
+                                <div class="dropdown dropdown-end {{ ($loop->count > 3 && $loop->iteration > ($loop->count - 3)) ? 'dropdown-top' : '' }}">
                                     <button
                                         tabindex="0"
                                         type="button"
@@ -134,7 +146,7 @@
                                     </button>
                                     <ul
                                         tabindex="0"
-                                        class="dropdown-content z-30 menu p-1.5 shadow-lg bg-white rounded-xl border border-slate-200/80 w-44 text-xs font-medium space-y-0.5"
+                                        class="dropdown-content z-50 menu p-1.5 shadow-xl bg-white rounded-xl border border-slate-200/80 w-44 text-sm font-medium space-y-0.5"
                                     >
                                         <li>
                                             <button
@@ -175,7 +187,7 @@
         {{-- TABLE FOOTER: PAGINATION & ROWS-PER-PAGE --}}
         <div class="px-5 py-3 border-t border-slate-200/80 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3.5 select-none">
             {{-- Left: Item Counts --}}
-            <div class="text-xs text-slate-500 font-medium">
+            <div class="text-sm text-slate-500 font-medium">
                 @if($products->total() > 0)
                     Menampilkan <span class="font-bold text-slate-800">{{ $products->firstItem() }}</span>–<span class="font-bold text-slate-800">{{ $products->lastItem() }}</span> dari <span class="font-bold text-slate-800">{{ $products->total() }}</span> produk
                 @else
@@ -186,11 +198,11 @@
             {{-- Right: Per-Page Selector & Pagination Controls --}}
             <div class="flex flex-wrap items-center gap-3 sm:gap-4">
                 {{-- Per Page Selector --}}
-                <div class="flex items-center gap-2 text-xs text-slate-500">
+                <div class="flex items-center gap-2 text-sm text-slate-500">
                     <span class="font-medium">Baris per halaman:</span>
                     <select
                         wire:model.live="perPage"
-                        class="select select-bordered select-xs h-8 pl-2.5 pr-7 text-xs font-semibold text-slate-700 bg-white"
+                        class="select select-bordered select-xs h-8 pl-2.5 pr-7 text-sm font-semibold text-slate-700 bg-white"
                     >
                         <option value="5">5</option>
                         <option value="10">10</option>
@@ -218,60 +230,88 @@
 
             <form wire:submit="save" class="mt-4 space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Nama Produk *</label>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">Foto Produk</label>
+                    <div class="flex items-center gap-3">
+                        @if ($image && method_exists($image, 'isPreviewable') && $image->isPreviewable())
+                            <img src="{{ $image->temporaryUrl() }}" alt="Preview Produk" class="h-14 w-14 rounded-xl object-cover border border-slate-200" />
+                        @elseif ($existingImageUrl)
+                            <img src="{{ $existingImageUrl }}" alt="Foto Produk" class="h-14 w-14 rounded-xl object-cover border border-slate-200" />
+                        @else
+                            <div class="h-14 w-14 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 flex items-center justify-center">
+                                <x-icon name="o-photo" class="w-6 h-6" />
+                            </div>
+                        @endif
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label for="product-image-upload" class="btn btn-outline btn-xs cursor-pointer">
+                                Pilih Gambar
+                            </label>
+                            <input wire:model="image" id="product-image-upload" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                            @if ($image || $existingImageUrl)
+                                <button type="button" wire:click="removeImage" class="btn btn-ghost btn-xs text-rose-600">
+                                    Hapus
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">JPG, PNG, atau WebP maks 2 MB.</p>
+                    @error('image') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Nama Produk *</label>
                     <input
                         type="text"
                         wire:model="name"
                         placeholder="mis. Gaesa Backpack 20L"
-                        class="input input-bordered input-sm w-full text-xs"
+                        class="input input-bordered input-sm w-full text-sm"
                     />
-                    @error('name') <span class="text-rose-500 text-[10px] mt-1 block">{{ $message }}</span> @enderror
+                    @error('name') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">SKU</label>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">SKU</label>
                         <input
                             type="text"
                             wire:model="sku"
                             placeholder="TRC-BP-GAESA"
-                            class="input input-bordered input-sm w-full text-xs font-mono"
+                            class="input input-bordered input-sm w-full text-sm font-mono"
                         />
-                        @error('sku') <span class="text-rose-500 text-[10px] mt-1 block">{{ $message }}</span> @enderror
+                        @error('sku') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">Kategori</label>
                         <input
                             type="text"
                             wire:model="category"
                             placeholder="Backpack / Waistbag"
-                            class="input input-bordered input-sm w-full text-xs"
+                            class="input input-bordered input-sm w-full text-sm"
                         />
-                        @error('category') <span class="text-rose-500 text-[10px] mt-1 block">{{ $message }}</span> @enderror
+                        @error('category') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Harga Retail (Rp)</label>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Harga Retail (Rp)</label>
                     <input
                         type="number"
                         wire:model="price"
                         placeholder="389000"
-                        class="input input-bordered input-sm w-full text-xs font-mono"
+                        class="input input-bordered input-sm w-full text-sm font-mono"
                     />
-                    @error('price') <span class="text-rose-500 text-[10px] mt-1 block">{{ $message }}</span> @enderror
+                    @error('price') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Deskripsi</label>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Deskripsi</label>
                     <textarea
                         wire:model="description"
                         rows="3"
                         placeholder="Keterangan singkat fitur tas / produk..."
-                        class="textarea textarea-bordered textarea-sm w-full text-xs"
+                        class="textarea textarea-bordered textarea-sm w-full text-sm"
                     ></textarea>
-                    @error('description') <span class="text-rose-500 text-[10px] mt-1 block">{{ $message }}</span> @enderror
+                    @error('description') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="flex items-center gap-2 pt-1">
@@ -281,16 +321,16 @@
                         wire:model="is_active"
                         class="checkbox checkbox-primary checkbox-sm"
                     />
-                    <label for="product_is_active" class="text-xs font-semibold text-slate-700 cursor-pointer">
+                    <label for="product_is_active" class="text-sm font-semibold text-slate-700 cursor-pointer">
                         Status Aktif (dapat dipilih sebagai produk sampling KOL)
                     </label>
                 </div>
 
                 <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                    <button type="button" wire:click="$set('showModal', false)" class="btn btn-ghost btn-sm text-xs">
+                    <button type="button" wire:click="$set('showModal', false)" class="btn btn-ghost btn-sm text-sm">
                         Batal
                     </button>
-                    <button type="submit" class="btn btn-primary btn-sm text-xs font-bold">
+                    <button type="submit" class="btn btn-primary btn-sm text-sm font-bold">
                         {{ $isEditing ? 'Simpan Perubahan' : 'Tambahkan Produk' }}
                     </button>
                 </div>
@@ -305,21 +345,21 @@
                 <x-icon name="o-exclamation-triangle" class="h-6 w-6" />
             </div>
             <h3 class="text-base font-bold text-slate-900">Hapus Produk?</h3>
-            <p class="text-xs text-slate-500 mt-1">
+            <p class="text-sm text-slate-500 mt-1">
                 Apakah Anda yakin ingin menghapus produk <strong class="text-slate-800">{{ $deletingName }}</strong>?
             </p>
 
             @if($deletingKolCount > 0)
-                <div class="mt-3 rounded-lg bg-amber-50 border border-amber-200/80 p-2 text-[11px] text-amber-800 text-left">
+                <div class="mt-3 rounded-lg bg-amber-50 border border-amber-200/80 p-2 text-xs text-amber-800 text-left">
                     <span class="font-bold">Perhatian:</span> Produk ini sedang terhubung ke <strong>{{ $deletingKolCount }} KOL</strong> sebagai produk rekomendasi/sampling.
                 </div>
             @endif
 
             <div class="flex items-center justify-center gap-2 mt-5">
-                <button type="button" wire:click="$set('showDeleteModal', false)" class="btn btn-ghost btn-sm text-xs">
+                <button type="button" wire:click="$set('showDeleteModal', false)" class="btn btn-ghost btn-sm text-sm">
                     Batal
                 </button>
-                <button type="button" wire:click="delete" class="btn btn-error btn-sm text-xs text-white font-bold">
+                <button type="button" wire:click="delete" class="btn btn-error btn-sm text-sm text-white font-bold">
                     Ya, Hapus
                 </button>
             </div>

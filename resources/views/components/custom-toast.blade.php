@@ -138,7 +138,7 @@
             {{-- Toast Content --}}
             <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
-                    <p class="truncate text-xs font-bold leading-none text-slate-900" x-html="toast.description ? toast.title : (toast.type === 'error' ? 'Terjadi Kesalahan' : (toast.type === 'warning' ? 'Perhatian' : 'Berhasil'))">
+                    <p class="truncate text-sm font-bold leading-none text-slate-900" x-text="toast.description ? toast.title : (toast.type === 'error' ? 'Terjadi Kesalahan' : (toast.type === 'warning' ? 'Perhatian' : 'Berhasil'))">
                     </p>
                     
                     {{-- Close Button --}}
@@ -156,8 +156,8 @@
                 </div>
 
                 <p
-                    class="mt-1.5 text-[11px] leading-snug text-slate-600 line-clamp-2"
-                    x-html="toast.description || toast.title"
+                    class="mt-1.5 text-xs leading-snug text-slate-600 line-clamp-2"
+                    x-text="toast.description || toast.title"
                 ></p>
             </div>
         </div>

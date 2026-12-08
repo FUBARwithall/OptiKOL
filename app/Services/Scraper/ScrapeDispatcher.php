@@ -22,6 +22,10 @@ class ScrapeDispatcher
      */
     public function dispatch(KolSocial $social, ?string $requestedBy = null): ScrapeRun
     {
+        if (! app(ProfileScraperService::class)->hasConfiguredToken()) {
+            throw new \RuntimeException('Token Apify belum dikonfigurasi di Pengaturan API.');
+        }
+
         $existing = ScrapeRun::query()
             ->where('kol_social_id', $social->id)
             ->active()

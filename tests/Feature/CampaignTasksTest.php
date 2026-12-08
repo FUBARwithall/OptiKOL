@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
-test('task manager modal creates multiple tasks, syncs agreed rate, and protects tasks with linked submissions', function () {
+test('task manager modal creates multiple tasks within agreed rate and protects tasks with linked submissions', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $this->actingAs($admin);
 
@@ -35,12 +35,12 @@ test('task manager modal creates multiple tasks, syncs agreed rate, and protects
         'created_by' => $admin->id,
     ]);
 
-    $kol = Kol::create(['name' => 'Raka Traveler', 'rate_card' => 2000000]);
+    $kol = Kol::create(['name' => 'Raka Traveler', 'rate_card' => 2500000]);
     $deal = CampaignKol::create([
         'campaign_id' => $campaign->id,
         'kol_id' => $kol->id,
         'deal_status' => 'contacted',
-        'agreed_rate' => 2000000,
+        'agreed_rate' => 2500000,
     ]);
 
     $due1 = now()->addDays(5)->toDateString();
@@ -188,7 +188,12 @@ test('draft versions increment independently per task and sync task status on re
 
 test('llm audit uses task-specific brief and submission caption', function () {
     $admin = User::factory()->create(['role' => 'admin']);
-    AppSetting::set('gemini_api_key', 'test-gemini-key');
+    \App\Models\LlmConnection::create([
+        'provider' => 'gemini',
+        'api_key' => 'test-gemini-key',
+        'selected_model' => 'gemini-3-flash-preview',
+        'is_active' => true,
+    ]);
 
     $campaign = Campaign::create([
         'name' => 'Torch Audit Campaign',
@@ -379,4 +384,145 @@ test('broadcast template, campaign show, and tracking calendar render multi-task
     Livewire::test(TrackingCalendar::class)
         ->assertSee('Target Posting')
         ->assertSee('VT #1: Andi Calendar');
+});
+
+
+test('task manager blocks exceeding agreed_rate and never mutates agreed_rate once deal is deal_agreed', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin);
+
+    $campaign = Campaign::create([
+        'name' => 'Locked Rate Campaign',
+        'status' => 'active',
+        'budget' => 20000000,
+        'created_by' => $admin->id,
+    ]);
+    $kol = Kol::create(['name' => 'Rate Guard KOL', 'rate_card' => 5000000]);
+    $deal = CampaignKol::create([
+        'campaign_id' => $campaign->id,
+        'kol_id' => $kol->id,
+        'deal_status' => 'deal_agreed',
+        'agreed_rate' => 5000000,
+    ]);
+
+    Livewire::test(TaskManagerModal::class)
+        ->call('open', $deal->id)
+        ->set('taskRows', [
+            [
+                'id' => null,
+                'title' => 'VT #1',
+                'platform' => 'tiktok',
+                'content_type' => 'tiktok_video',
+                'budget' => '4000000',
+                'due_date' => '',
+            ],
+            [
+                'id' => null,
+                'title' => 'VT #2',
+                'platform' => 'tiktok',
+                'content_type' => 'tiktok_video',
+                'budget' => '3000000',
+                'due_date' => '',
+            ],
+        ])
+        ->call('saveTasks')
+        ->assertSet('showModal', true);
+
+    $deal->refresh();
+    expect((float) $deal->agreed_rate)->toBe(5000000.0)
+        ->and($deal->tasks()->count())->toBe(0);
+});
+
+
+test('task manager and syncTasksForDeal exclude cancelled tasks from budget limit and splitBudgetEvenly', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin);
+
+    $campaign = Campaign::create([
+        'name' => 'Cancelled Task Budget Campaign',
+        'status' => 'active',
+        'budget' => 20000000,
+        'created_by' => $admin->id,
+    ]);
+    $kol = Kol::create(['name' => 'Cancel Budget KOL', 'rate_card' => 5000000]);
+    $deal = CampaignKol::create([
+        'campaign_id' => $campaign->id,
+        'kol_id' => $kol->id,
+        'deal_status' => 'deal_agreed',
+        'agreed_rate' => 5000000,
+    ]);
+
+    $cancelledTask = $deal->tasks()->create([
+        'task_number' => 1,
+        'title' => 'VT #1 Cancelled',
+        'platform' => 'tiktok',
+        'content_type' => 'tiktok_video',
+        'budget' => 3000000,
+        'status' => 'cancelled',
+    ]);
+
+    $activeTask = $deal->tasks()->create([
+        'task_number' => 2,
+        'title' => 'VT #2 Active',
+        'platform' => 'tiktok',
+        'content_type' => 'tiktok_video',
+        'budget' => 2000000,
+        'status' => 'pending_draft',
+    ]);
+
+    Livewire::test(TaskManagerModal::class)
+        ->call('open', $deal->id)
+        ->call('splitBudgetEvenly')
+        ->call('saveTasks')
+        ->assertSet('showModal', false);
+
+    // Cancelled task must NOT absorb half the budget; active task gets full 5.000.000
+    expect((float) $activeTask->fresh()->budget)->toBe(5000000.0);
+    expect((float) $cancelledTask->fresh()->budget)->toBe(3000000.0);
+});
+
+
+test('task manager enforces aggregate budget <= agreed_rate across all stages including contacted', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin);
+
+    $campaign = Campaign::create([
+        'name' => 'Uniform Cap Campaign',
+        'status' => 'active',
+        'budget' => 20000000,
+        'created_by' => $admin->id,
+    ]);
+    $kol = Kol::create(['name' => 'Contacted Cap KOL', 'rate_card' => 4000000]);
+    $deal = CampaignKol::create([
+        'campaign_id' => $campaign->id,
+        'kol_id' => $kol->id,
+        'deal_status' => 'contacted',
+        'agreed_rate' => 4000000,
+    ]);
+
+    Livewire::test(TaskManagerModal::class)
+        ->call('open', $deal->id)
+        ->set('taskRows', [
+            [
+                'id' => null,
+                'title' => 'VT #1',
+                'platform' => 'tiktok',
+                'content_type' => 'tiktok_video',
+                'budget' => '2500000',
+                'due_date' => '',
+            ],
+            [
+                'id' => null,
+                'title' => 'VT #2',
+                'platform' => 'tiktok',
+                'content_type' => 'tiktok_video',
+                'budget' => '2500000',
+                'due_date' => '',
+            ],
+        ])
+        ->call('saveTasks')
+        ->assertSet('showModal', true);
+
+    expect((float) $deal->fresh()->agreed_rate)->toBe(4000000.0)
+        ->and($deal->tasks()->count())->toBe(0);
 });

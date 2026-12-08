@@ -59,6 +59,11 @@ class CampaignKol extends Pivot
         return $this->hasMany(Content::class, 'campaign_kol_id');
     }
 
+    public function messages(): HasMany
+    {
+        return $this->hasMany(KolMessage::class, 'campaign_kol_id')->orderBy('created_at');
+    }
+
     /**
      * Ensure at least one default task exists when a deal enters production.
      */

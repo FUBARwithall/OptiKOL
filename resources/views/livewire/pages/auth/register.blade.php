@@ -39,14 +39,14 @@ new #[Layout('layouts.guest')] class extends Component
 
 <div class="space-y-5">
     <div class="space-y-1">
-        <h1 class="text-xl font-black tracking-tight text-slate-900">Buat Akun OptiKOL</h1>
-        <p class="text-xs text-slate-500">Daftarkan akun untuk mengakses platform kampanye Torch.</p>
+        <h1 class="text-lg font-black tracking-tight text-slate-900">Buat Akun OptiKOL</h1>
+        <p class="text-sm text-slate-500">Daftarkan akun untuk mengakses platform kampanye.</p>
     </div>
 
     <form wire:submit="register" class="space-y-4">
         <!-- Name -->
         <div>
-            <label for="name" class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+            <label for="name" class="block text-sm font-semibold text-slate-700 mb-1">Nama Lengkap</label>
             <input
                 wire:model="name"
                 id="name"
@@ -56,14 +56,14 @@ new #[Layout('layouts.guest')] class extends Component
                 autofocus
                 autocomplete="name"
                 placeholder="Nama lengkap Anda"
-                class="input input-bordered input-sm w-full text-xs h-10"
+                class="input input-bordered input-sm w-full text-sm h-10"
             />
             <x-input-error :messages="$errors->get('name')" class="mt-1.5" />
         </div>
 
         <!-- Email Address -->
         <div>
-            <label for="email" class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+            <label for="email" class="block text-sm font-semibold text-slate-700 mb-1">Email</label>
             <input
                 wire:model="email"
                 id="email"
@@ -72,48 +72,70 @@ new #[Layout('layouts.guest')] class extends Component
                 required
                 autocomplete="username"
                 placeholder="nama@gmail.com"
-                class="input input-bordered input-sm w-full text-xs h-10"
+                class="input input-bordered input-sm w-full text-sm h-10"
             />
             <x-input-error :messages="$errors->get('email')" class="mt-1.5" />
         </div>
 
         <!-- Password -->
-        <div>
-            <label for="password" class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
-            <input
-                wire:model="password"
-                id="password"
-                type="password"
-                name="password"
-                required
-                autocomplete="new-password"
-                placeholder="Minimal 8 karakter"
-                class="input input-bordered input-sm w-full text-xs h-10"
-            />
+        <div x-data="{ show: false }">
+            <label for="password" class="block text-sm font-semibold text-slate-700 mb-1">Kata Sandi</label>
+            <div class="relative">
+                <input
+                    wire:model="password"
+                    id="password"
+                    x-bind:type="show ? 'text' : 'password'"
+                    name="password"
+                    required
+                    autocomplete="new-password"
+                    placeholder="Minimal 8 karakter"
+                    class="input input-bordered input-sm w-full pr-10 text-sm h-10"
+                />
+                <button
+                    type="button"
+                    x-on:click="show = !show"
+                    class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700"
+                    title="Tampilkan / Sembunyikan kata sandi"
+                >
+                    <x-icon x-show="!show" name="o-eye" class="h-4 w-4" />
+                    <x-icon x-show="show" x-cloak name="o-eye-slash" class="h-4 w-4" />
+                </button>
+            </div>
             <x-input-error :messages="$errors->get('password')" class="mt-1.5" />
         </div>
 
         <!-- Confirm Password -->
-        <div>
-            <label for="password_confirmation" class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi Kata Sandi</label>
-            <input
-                wire:model="password_confirmation"
-                id="password_confirmation"
-                type="password"
-                name="password_confirmation"
-                required
-                autocomplete="new-password"
-                placeholder="Ulangi kata sandi"
-                class="input input-bordered input-sm w-full text-xs h-10"
-            />
+        <div x-data="{ showConfirm: false }">
+            <label for="password_confirmation" class="block text-sm font-semibold text-slate-700 mb-1">Konfirmasi Kata Sandi</label>
+            <div class="relative">
+                <input
+                    wire:model="password_confirmation"
+                    id="password_confirmation"
+                    x-bind:type="showConfirm ? 'text' : 'password'"
+                    name="password_confirmation"
+                    required
+                    autocomplete="new-password"
+                    placeholder="Ulangi kata sandi"
+                    class="input input-bordered input-sm w-full pr-10 text-sm h-10"
+                />
+                <button
+                    type="button"
+                    x-on:click="showConfirm = !showConfirm"
+                    class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700"
+                    title="Tampilkan / Sembunyikan konfirmasi kata sandi"
+                >
+                    <x-icon x-show="!showConfirm" name="o-eye" class="h-4 w-4" />
+                    <x-icon x-show="showConfirm" x-cloak name="o-eye-slash" class="h-4 w-4" />
+                </button>
+            </div>
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-1.5" />
         </div>
 
-        <button type="submit" class="btn btn-primary w-full text-xs font-semibold h-10">
+        <button type="submit" class="btn btn-primary w-full text-sm font-semibold h-10">
             Daftar
         </button>
 
-        <p class="text-center text-xs text-slate-500 pt-1">
+        <p class="text-center text-sm text-slate-500 pt-1">
             Sudah punya akun?
             <a href="{{ route('login') }}" wire:navigate class="font-semibold text-primary hover:underline">
                 Masuk di sini

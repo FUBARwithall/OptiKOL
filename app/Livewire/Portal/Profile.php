@@ -4,17 +4,24 @@ namespace App\Livewire\Portal;
 
 use App\Models\Kol;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Mary\Traits\Toast;
 
 class Profile extends Component
 {
-    use Toast;
+    use Toast, WithFileUploads;
+
+    public $avatar = null;
 
     // KOL Profile fields
+    public string $email = '';
     public string $real_name = '';
     public string $phone = '';
     public string $address = '';
@@ -30,7 +37,10 @@ class Profile extends Component
 
     public function mount(): void
     {
+        $user = Auth::user();
         $kol = $this->resolveKol()?->load('socials');
+
+        $this->email = (string) ($user?->email ?? $kol?->email ?? '');
 
         if ($kol) {
             $this->real_name = (string) ($kol->real_name ?? '');
@@ -48,30 +58,97 @@ class Profile extends Component
         }
     }
 
+    public function updateAvatar(): void
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return;
+        }
+
+        $this->validate([
+            'avatar' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'avatar.required' => 'Pilih file foto terlebih dahulu.',
+            'avatar.image' => 'File harus berupa gambar.',
+            'avatar.max' => 'Ukuran foto maksimal 2 MB.',
+        ]);
+
+        $kol = $this->resolveKol();
+
+        if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+            Storage::disk('public')->delete($user->avatar_path);
+        }
+        if ($kol && $kol->avatar_path && Storage::disk('public')->exists($kol->avatar_path)) {
+            Storage::disk('public')->delete($kol->avatar_path);
+        }
+
+        $user->update(['avatar_path' => $this->avatar->store('avatars/users', 'public')]);
+        if ($kol && $kol->avatar_path) {
+            $kol->update(['avatar_path' => null]);
+        }
+
+        $this->avatar = null;
+        $this->success('Foto profil berhasil diperbarui.');
+    }
+
+    public function removeAvatar(): void
+    {
+        $user = Auth::user();
+        $kol = $this->resolveKol();
+
+        if ($user && $user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+            Storage::disk('public')->delete($user->avatar_path);
+        }
+        if ($kol && $kol->avatar_path && Storage::disk('public')->exists($kol->avatar_path)) {
+            Storage::disk('public')->delete($kol->avatar_path);
+        }
+
+        $user?->update(['avatar_path' => null]);
+        if ($kol && $kol->avatar_path) {
+            $kol->update(['avatar_path' => null]);
+        }
+
+        $this->avatar = null;
+        $this->success('Foto profil berhasil dihapus.');
+    }
+
     public function updateProfile(): void
     {
+        $user = Auth::user();
         $kol = $this->resolveKol();
-        if (! $kol) {
+        if (! $user || ! $kol) {
             $this->error('Profil KOL Anda belum ditautkan.');
             return;
         }
 
+        $this->email = mb_strtolower(trim($this->email));
+
         $validated = $this->validate([
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'real_name' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:30',
             'address' => 'nullable|string|max:1000',
             'rate_card' => 'required|numeric|min:0|max:999999999',
         ], [
+            'email.required' => 'Email login wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email tersebut sudah digunakan oleh akun lain.',
             'rate_card.required' => 'Rate card wajib diisi (isi 0 jika belum ditentukan).',
             'rate_card.numeric' => 'Rate card harus berupa angka.',
             'rate_card.min' => 'Rate card tidak boleh negatif.',
         ]);
 
-        $kol->real_name = trim((string) ($validated['real_name'] ?? '')) ?: null;
-        $kol->phone = trim((string) ($validated['phone'] ?? '')) ?: null;
-        $kol->address = trim((string) ($validated['address'] ?? '')) ?: null;
-        $kol->rate_card = (float) $validated['rate_card'];
-        $kol->save();
+        DB::transaction(function () use ($user, $kol, $validated) {
+            $user->email = $validated['email'];
+            $user->save();
+
+            $kol->email = $validated['email'];
+            $kol->real_name = trim((string) ($validated['real_name'] ?? '')) ?: null;
+            $kol->phone = trim((string) ($validated['phone'] ?? '')) ?: null;
+            $kol->address = trim((string) ($validated['address'] ?? '')) ?: null;
+            $kol->rate_card = (float) $validated['rate_card'];
+            $kol->save();
+        });
 
         // Keep fallback CPM on socials without custom rate_card in sync
         foreach ($kol->socials()->whereNull('rate_card')->get() as $social) {
@@ -79,6 +156,7 @@ class Profile extends Component
         }
 
         $this->rate_card = (string) ((int) round((float) $kol->rate_card));
+        $this->dispatch('profile-updated');
         $this->success('Profil & rate card berhasil diperbarui.');
     }
 
@@ -170,6 +248,7 @@ class Profile extends Component
         ]);
 
         $this->reset(['current_password', 'password', 'password_confirmation']);
+        $this->dispatch('password-updated');
         $this->success('Password akun berhasil diperbarui.');
     }
 

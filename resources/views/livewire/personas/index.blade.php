@@ -2,7 +2,7 @@
     {{-- HEADER & ACTIONS --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/60">
         <div>
-            <div class="flex items-center gap-2 text-[11px] font-mono tracking-wider text-slate-400 uppercase">
+            <div class="flex items-center gap-2 text-xs font-mono tracking-wider text-slate-400 uppercase">
                 <span>Master Data / Persona</span>
                 <span>&middot;</span>
                 <span class="font-bold text-slate-600">{{ $totalCount }} Persona</span>
@@ -10,8 +10,8 @@
             <h1 class="text-2xl font-black tracking-tight text-slate-900 mt-1">
                 Katalog Persona KOL
             </h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Daftar persona target audiens untuk mencocokkan kreator dengan karakter produk Torch.
+            <p class="text-sm sm:text-sm text-slate-500 mt-0.5">
+                Daftar persona target audiens untuk mencocokkan kreator dengan karakter produk.
             </p>
         </div>
 
@@ -24,7 +24,7 @@
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <x-stat-card label="Total Persona" :value="number_format($totalCount)" sub="Tersedia dalam kurasi" />
         <x-stat-card label="Aktif" :value="number_format($activeCount)" sub="Bisa dipilih untuk KOL" />
-        <x-stat-card label="Kategori" :value="count($categories)" sub="Segmen pasar Torch" />
+        <x-stat-card label="Kategori" :value="count($categories)" sub="Segmen pasar" />
     </div>
 
     {{-- FILTER BAR --}}
@@ -36,19 +36,19 @@
                     type="text"
                     wire:model.live.debounce.300ms="search"
                     placeholder="Cari nama persona, kategori, deskripsi..."
-                    class="input input-bordered input-sm w-full pl-9 text-xs"
+                    class="input input-bordered input-sm w-full pl-9 text-sm"
                 />
             </div>
 
             <div class="flex items-center gap-2 w-full sm:w-auto">
-                <select wire:model.live="categoryFilter" class="select select-bordered select-sm text-xs">
+                <select wire:model.live="categoryFilter" class="select select-bordered select-sm text-sm">
                     <option value="">Semua Kategori</option>
                     @foreach($categories as $cat)
                         <option value="{{ $cat }}">{{ $cat }}</option>
                     @endforeach
                 </select>
 
-                <select wire:model.live="statusFilter" class="select select-bordered select-sm text-xs">
+                <select wire:model.live="statusFilter" class="select select-bordered select-sm text-sm">
                     <option value="">Semua Status</option>
                     <option value="1">Aktif</option>
                     <option value="0">Nonaktif</option>
@@ -58,11 +58,11 @@
     </div>
 
     {{-- TABLE --}}
-    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
-        <div class="overflow-x-auto">
+    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-visible">
+        <div class="overflow-x-auto lg:overflow-visible">
             <table class="table table-sm w-full">
                 <thead>
-                    <tr class="border-b border-slate-100 bg-slate-50/75 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr class="border-b border-slate-100 bg-slate-50/75 text-xs font-bold uppercase tracking-wider text-slate-500">
                         <th class="py-3 px-4 text-left">Nama Persona</th>
                         <th class="py-3 px-4 text-center">Kategori</th>
                         <th class="py-3 px-4 text-center">Deskripsi</th>
@@ -71,7 +71,7 @@
                         <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-xs text-slate-600">
+                <tbody class="divide-y divide-slate-100 text-sm text-slate-600">
                     @forelse($personas as $persona)
                         <tr class="hover:bg-slate-50/50 transition-colors">
                             <td class="py-3 px-4 font-bold text-slate-900 text-left">
@@ -79,7 +79,7 @@
                             </td>
                             <td class="py-3 px-4 text-center">
                                 @if($persona->category)
-                                    <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                    <span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                                         {{ $persona->category }}
                                     </span>
                                 @else
@@ -90,7 +90,7 @@
                                 {{ $persona->description ?: '—' }}
                             </td>
                             <td class="py-3 px-4 text-center">
-                                <span class="font-mono text-xs {{ $persona->kols_count > 0 ? 'text-primary font-bold' : 'text-slate-400' }}">
+                                <span class="font-mono text-sm {{ $persona->kols_count > 0 ? 'text-primary font-bold' : 'text-slate-400' }}">
                                     {{ $persona->kols_count }} KOL
                                 </span>
                             </td>
@@ -107,7 +107,7 @@
                                 </button>
                             </td>
                             <td class="py-3 px-4 text-right">
-                                <div class="dropdown dropdown-end {{ $loop->iteration > ($loop->count - 3) ? 'dropdown-top' : '' }}">
+                                <div class="dropdown dropdown-end {{ ($loop->count > 3 && $loop->iteration > ($loop->count - 3)) ? 'dropdown-top' : '' }}">
                                     <button
                                         tabindex="0"
                                         type="button"
@@ -119,7 +119,7 @@
                                     </button>
                                     <ul
                                         tabindex="0"
-                                        class="dropdown-content z-30 menu p-1.5 shadow-lg bg-white rounded-xl border border-slate-200/80 w-44 text-xs font-medium space-y-0.5"
+                                        class="dropdown-content z-50 menu p-1.5 shadow-xl bg-white rounded-xl border border-slate-200/80 w-44 text-sm font-medium space-y-0.5"
                                     >
                                         <li>
                                             <button
@@ -160,7 +160,7 @@
         {{-- TABLE FOOTER: PAGINATION & ROWS-PER-PAGE --}}
         <div class="px-5 py-3 border-t border-slate-200/80 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3.5 select-none">
             {{-- Left: Item Counts --}}
-            <div class="text-xs text-slate-500 font-medium">
+            <div class="text-sm text-slate-500 font-medium">
                 @if($personas->total() > 0)
                     Menampilkan <span class="font-bold text-slate-800">{{ $personas->firstItem() }}</span>–<span class="font-bold text-slate-800">{{ $personas->lastItem() }}</span> dari <span class="font-bold text-slate-800">{{ $personas->total() }}</span> persona
                 @else
@@ -171,11 +171,11 @@
             {{-- Right: Per-Page Selector & Pagination Controls --}}
             <div class="flex flex-wrap items-center gap-3 sm:gap-4">
                 {{-- Per Page Selector --}}
-                <div class="flex items-center gap-2 text-xs text-slate-500">
+                <div class="flex items-center gap-2 text-sm text-slate-500">
                     <span class="font-medium">Baris per halaman:</span>
                     <select
                         wire:model.live="perPage"
-                        class="select select-bordered select-xs h-8 pl-2.5 pr-7 text-xs font-semibold text-slate-700 bg-white"
+                        class="select select-bordered select-xs h-8 pl-2.5 pr-7 text-sm font-semibold text-slate-700 bg-white"
                     >
                         <option value="5">5</option>
                         <option value="10">10</option>
@@ -203,36 +203,36 @@
 
             <form wire:submit="save" class="mt-4 space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Nama Persona *</label>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Nama Persona *</label>
                     <input
                         type="text"
                         wire:model="name"
                         placeholder="mis. Motovlog & Automotive"
-                        class="input input-bordered input-sm w-full text-xs"
+                        class="input input-bordered input-sm w-full text-sm"
                     />
-                    @error('name') <span class="text-rose-500 text-[10px] mt-1 block">{{ $message }}</span> @enderror
+                    @error('name') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Kategori</label>
                     <input
                         type="text"
                         wire:model="category"
                         placeholder="mis. Automotive, Lifestyle, Fashion"
-                        class="input input-bordered input-sm w-full text-xs"
+                        class="input input-bordered input-sm w-full text-sm"
                     />
-                    @error('category') <span class="text-rose-500 text-[10px] mt-1 block">{{ $message }}</span> @enderror
+                    @error('category') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Deskripsi</label>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Deskripsi</label>
                     <textarea
                         wire:model="description"
                         rows="3"
                         placeholder="Keterangan singkat karakter atau tipe audiens persona ini..."
-                        class="textarea textarea-bordered textarea-sm w-full text-xs"
+                        class="textarea textarea-bordered textarea-sm w-full text-sm"
                     ></textarea>
-                    @error('description') <span class="text-rose-500 text-[10px] mt-1 block">{{ $message }}</span> @enderror
+                    @error('description') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="flex items-center gap-2 pt-1">
@@ -242,16 +242,16 @@
                         wire:model="is_active"
                         class="checkbox checkbox-primary checkbox-sm"
                     />
-                    <label for="persona_is_active" class="text-xs font-semibold text-slate-700 cursor-pointer">
+                    <label for="persona_is_active" class="text-sm font-semibold text-slate-700 cursor-pointer">
                         Status Aktif (dapat dipilih pada form kurasi KOL)
                     </label>
                 </div>
 
                 <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                    <button type="button" wire:click="$set('showModal', false)" class="btn btn-ghost btn-sm text-xs">
+                    <button type="button" wire:click="$set('showModal', false)" class="btn btn-ghost btn-sm text-sm">
                         Batal
                     </button>
-                    <button type="submit" class="btn btn-primary btn-sm text-xs font-bold">
+                    <button type="submit" class="btn btn-primary btn-sm text-sm font-bold">
                         {{ $isEditing ? 'Simpan Perubahan' : 'Tambahkan Persona' }}
                     </button>
                 </div>
@@ -266,21 +266,21 @@
                 <x-icon name="o-exclamation-triangle" class="h-6 w-6" />
             </div>
             <h3 class="text-base font-bold text-slate-900">Hapus Persona?</h3>
-            <p class="text-xs text-slate-500 mt-1">
+            <p class="text-sm text-slate-500 mt-1">
                 Apakah Anda yakin ingin menghapus persona <strong class="text-slate-800">{{ $deletingName }}</strong>?
             </p>
 
             @if($deletingKolCount > 0)
-                <div class="mt-3 rounded-lg bg-amber-50 border border-amber-200/80 p-2 text-[11px] text-amber-800 text-left">
+                <div class="mt-3 rounded-lg bg-amber-50 border border-amber-200/80 p-2 text-xs text-amber-800 text-left">
                     <span class="font-bold">Perhatian:</span> Persona ini sedang terhubung ke <strong>{{ $deletingKolCount }} KOL</strong>. Menghapusnya akan memutuskan relasi persona pada KOL tersebut.
                 </div>
             @endif
 
             <div class="flex items-center justify-center gap-2 mt-5">
-                <button type="button" wire:click="$set('showDeleteModal', false)" class="btn btn-ghost btn-sm text-xs">
+                <button type="button" wire:click="$set('showDeleteModal', false)" class="btn btn-ghost btn-sm text-sm">
                     Batal
                 </button>
-                <button type="button" wire:click="delete" class="btn btn-error btn-sm text-xs text-white font-bold">
+                <button type="button" wire:click="delete" class="btn btn-error btn-sm text-sm text-white font-bold">
                     Ya, Hapus
                 </button>
             </div>

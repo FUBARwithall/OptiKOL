@@ -13,6 +13,34 @@ class ProfileScraperService
 {
     protected string $apifyBase = 'https://api.apify.com/v2';
 
+    public function resolveToken(): ?string
+    {
+        $token = \App\Models\AppSetting::get('apify_api_token');
+
+        return filled($token) ? trim((string) $token) : null;
+    }
+
+    public function hasConfiguredToken(): bool
+    {
+        return $this->resolveToken() !== null;
+    }
+
+    public function formatApifyError(int $status, ?string $rawMessage = null): string
+    {
+        $msg = trim((string) $rawMessage);
+        $lower = strtolower($msg);
+
+        if ($status === 401) {
+            return 'Token Apify tidak valid atau sudah kedaluwarsa. Periksa Pengaturan API.';
+        }
+
+        if ($status === 402 || $status === 403 || str_contains($lower, 'quota') || str_contains($lower, 'limit') || str_contains($lower, 'credit') || str_contains($lower, 'usage') || str_contains($lower, 'exceeded')) {
+            return 'Kuota atau saldo token Apify sudah habis. Silakan isi ulang atau ganti token di Pengaturan API.';
+        }
+
+        return $msg !== '' ? "Apify error (HTTP {$status}): {$msg}" : "Apify error (HTTP {$status}).";
+    }
+
     /**
      * Scrape creator profile metrics (followers, average views, sample videos).
      * Uses Apify when configured. No synthetic fallback is generated.
@@ -45,12 +73,12 @@ class ProfileScraperService
     public function startActorRun(string $platform, string $username): array
     {
         $cleanUsername = ltrim(trim($username), '@');
-        $token = \App\Models\AppSetting::get('apify_api_token');
+        $token = $this->resolveToken();
 
-        if (empty($token)) {
+        if (! $token) {
             return [
                 'success' => false,
-                'message' => 'APIFY_API_TOKEN belum dikonfigurasi di halaman Pengaturan (Settings).',
+                'message' => 'Token Apify belum dikonfigurasi di Pengaturan API.',
             ];
         }
 
@@ -103,7 +131,7 @@ class ProfileScraperService
 
             if (! $response->successful()) {
                 $errMsg = $response->json('error.message') ?? $response->body();
-                return ['success' => false, 'message' => "Apify trigger error: {$errMsg}"];
+                return ['success' => false, 'message' => $this->formatApifyError($response->status(), $errMsg)];
             }
 
             $run = $response->json('data') ?? $response->json();
@@ -131,9 +159,9 @@ class ProfileScraperService
      */
     public function checkActorRun(string $actorId, string $runId, string $platform, string $username): array
     {
-        $token = \App\Models\AppSetting::get('apify_api_token');
-        if (empty($token)) {
-            return ['status' => 'FAILED', 'message' => 'Token APIFY belum dikonfigurasi di Pengaturan (Settings)'];
+        $token = $this->resolveToken();
+        if (! $token) {
+            return ['status' => 'FAILED', 'message' => 'Token Apify belum dikonfigurasi di Pengaturan API.'];
         }
 
         try {
@@ -142,7 +170,8 @@ class ProfileScraperService
                 ->get("{$this->apifyBase}/acts/{$actorId}/runs/{$runId}");
 
             if (! $response->successful()) {
-                return ['status' => 'FAILED', 'message' => "Apify status check failed: HTTP {$response->status()}"];
+                $errMsg = $response->json('error.message') ?? $response->body();
+                return ['status' => 'FAILED', 'message' => $this->formatApifyError($response->status(), $errMsg)];
             }
 
             $run = $response->json('data') ?? $response->json();

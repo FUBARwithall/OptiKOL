@@ -5,12 +5,15 @@ namespace App\Livewire\Kols;
 use App\Models\Campaign;
 use App\Models\CampaignKol;
 use App\Models\Kol;
+use App\Models\KolNote;
+use App\Models\LlmEvaluation;
 use App\Models\Persona;
 use App\Models\Product;
 use App\Models\ScrapeRun;
 use App\Services\Scraper\ProfileScraperService;
 use App\Services\Scraper\ScrapeDispatcher;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Mary\Traits\Toast;
 
@@ -28,8 +31,8 @@ class Show extends Component
     public bool $isEditingAdmin = false;
     public string $real_name = '';
     public string $persona = '';
-    public string $torch_product_1 = '';
-    public string $torch_product_2 = '';
+    public string $featured_product_1 = '';
+    public string $featured_product_2 = '';
     public bool $product_shipping_checklist = false;
     public string $base_rate_card = '';
 
@@ -46,6 +49,9 @@ class Show extends Component
     public string $assignDealStatus = 'contacted';
     public int $assignTaskCount = 1;
     public string $assignPlatform = 'tiktok';
+
+    // Catatan Internal Tim
+    public string $newNote = '';
 
     // Many-to-many selections
     public array $selectedPersonaIds = [];
@@ -67,8 +73,8 @@ class Show extends Component
     {
         $this->real_name = $this->kol->real_name ?? '';
         $this->persona = $this->kol->persona ?? '';
-        $this->torch_product_1 = $this->kol->torch_product_1 ?? '';
-        $this->torch_product_2 = $this->kol->torch_product_2 ?? '';
+        $this->featured_product_1 = $this->kol->featured_product_1 ?? '';
+        $this->featured_product_2 = $this->kol->featured_product_2 ?? '';
         $this->product_shipping_checklist = (bool) $this->kol->product_shipping_checklist;
         $this->base_rate_card = $this->kol->rate_card > 0 ? number_format((float) $this->kol->rate_card, 0, ',', '.') : '';
 
@@ -85,8 +91,8 @@ class Show extends Component
         $this->validate([
             'real_name' => 'nullable|string|max:255',
             'persona' => 'nullable|string|max:100',
-            'torch_product_1' => 'nullable|string|max:255',
-            'torch_product_2' => 'nullable|string|max:255',
+            'featured_product_1' => 'nullable|string|max:255',
+            'featured_product_2' => 'nullable|string|max:255',
             'base_rate_card' => 'nullable|string|max:50',
             'selectedPersonaIds' => 'array',
             'selectedProductIds' => 'array',
@@ -104,14 +110,14 @@ class Show extends Component
         $selectedProducts = Product::whereIn('id', $this->selectedProductIds)->get();
 
         $primaryPersonaName = $selectedPersonas->pluck('name')->implode(', ') ?: ($this->persona ?: null);
-        $product1Name = $selectedProducts->get(0)?->name ?: ($this->torch_product_1 ?: null);
-        $product2Name = $selectedProducts->get(1)?->name ?: ($this->torch_product_2 ?: null);
+        $product1Name = $selectedProducts->get(0)?->name ?: ($this->featured_product_1 ?: null);
+        $product2Name = $selectedProducts->get(1)?->name ?: ($this->featured_product_2 ?: null);
 
         $this->kol->update([
             'real_name' => $this->real_name ?: null,
             'persona' => $primaryPersonaName,
-            'torch_product_1' => $product1Name,
-            'torch_product_2' => $product2Name,
+            'featured_product_1' => $product1Name,
+            'featured_product_2' => $product2Name,
             'product_shipping_checklist' => $this->product_shipping_checklist,
             'rate_card' => $numericBaseRate > 0 ? $numericBaseRate : 0,
         ]);
@@ -125,7 +131,7 @@ class Show extends Component
 
         $this->isEditingAdmin = false;
         $this->dispatch('admin-info-saved');
-        $this->success('Data administrasi & kurasi Torch berhasil diperbarui.');
+        $this->success('Data administrasi & kurasi berhasil diperbarui.');
     }
 
     public function savePlatformRateCard(string $socialId): void
@@ -196,6 +202,11 @@ class Show extends Component
     {
         abort_unless(Auth::check(), 403);
 
+        if (! app(\App\Services\Scraper\ProfileScraperService::class)->hasConfiguredToken()) {
+            $this->error('Token Apify belum dikonfigurasi. Silakan isi di menu Pengaturan API.');
+            return;
+        }
+
         $runs = app(ScrapeDispatcher::class)->dispatchForKol($this->kol, Auth::id());
 
         if ($runs->isEmpty()) {
@@ -209,6 +220,11 @@ class Show extends Component
     public function syncPlatform(string $socialId): void
     {
         abort_unless(Auth::check(), 403);
+
+        if (! app(\App\Services\Scraper\ProfileScraperService::class)->hasConfiguredToken()) {
+            $this->error('Token Apify belum dikonfigurasi. Silakan isi di menu Pengaturan API.');
+            return;
+        }
 
         $social = $this->kol->socials->firstWhere('id', $socialId);
 
@@ -272,8 +288,8 @@ class Show extends Component
             'median_cpm_calculated' => null,
             'cpm_status' => null,
             'follower_count' => 0,
-            'avg_views' => null,
-            'median_views' => null,
+            'avg_views' => 0,
+            'median_views' => 0,
             'engagement_rate' => 0,
         ]);
 
@@ -301,12 +317,20 @@ class Show extends Component
 
     public function assignToCampaign(): void
     {
+        $kolPlatforms = $this->kol->socials
+            ->pluck('platform')
+            ->map(fn ($p) => strtolower((string) $p))
+            ->unique()
+            ->values()
+            ->all();
+        $allowedPlatforms = !empty($kolPlatforms) ? $kolPlatforms : ['tiktok', 'instagram', 'youtube'];
+
         $this->validate([
             'assignCampaignId' => 'required|uuid|exists:campaigns,id',
             'assignDealStatus' => 'required|string|in:contacted,negotiating,deal_agreed,product_sent,awaiting_draft,rejected',
             'assignAgreedRate' => 'nullable|string',
             'assignTaskCount' => 'required|integer|min:1|max:20',
-            'assignPlatform' => 'required|in:tiktok,instagram,youtube',
+            'assignPlatform' => ['required', Rule::in($allowedPlatforms)],
         ], [
             'assignCampaignId.required' => 'Pilih salah satu kampanye terlebih dahulu.',
         ]);
@@ -353,6 +377,43 @@ class Show extends Component
         $this->kol->load(['campaigns']);
     }
 
+    public function addNote(): void
+    {
+        $userId = Auth::id();
+        abort_unless($userId !== null, 403);
+
+        $this->validate([
+            'newNote' => 'required|string|min:2|max:1000',
+        ], [
+            'newNote.required' => 'Tulis catatan terlebih dahulu.',
+            'newNote.min' => 'Catatan minimal 2 karakter.',
+        ]);
+
+        KolNote::create([
+            'kol_id' => $this->kol->id,
+            'user_id' => $userId,
+            'note' => trim($this->newNote),
+        ]);
+
+        $this->newNote = '';
+        $this->success('Catatan internal berhasil ditambahkan.');
+    }
+
+    public function deleteNote(string $noteId): void
+    {
+        $user = Auth::user();
+        abort_unless($user !== null, 403);
+
+        $note = KolNote::where('kol_id', $this->kol->id)->findOrFail($noteId);
+
+        if ($note->user_id !== $user->id && $user->role !== 'admin') {
+            abort(403, 'Anda hanya dapat menghapus catatan milik sendiri.');
+        }
+
+        $note->delete();
+        $this->info('Catatan internal dihapus.');
+    }
+
     public function render()
     {
         $this->syncJobState();
@@ -363,10 +424,37 @@ class Show extends Component
             ->orderBy('name')
             ->get();
 
+        $campaignDeals = CampaignKol::with(['campaign', 'tasks'])
+            ->where('kol_id', $this->kol->id)
+            ->latest()
+            ->get();
+
+        $evaluations = LlmEvaluation::with(['content.campaignKol.campaign'])
+            ->whereHas('content.campaignKol', fn ($q) => $q->where('kol_id', $this->kol->id))
+            ->latest()
+            ->get();
+
+        $avgRehireScore = $evaluations->isNotEmpty()
+            ? round((float) $evaluations->avg('rehire_score'), 1)
+            : null;
+        $avgComplianceScore = $evaluations->isNotEmpty()
+            ? round((float) $evaluations->avg('brief_compliance_score'), 1)
+            : null;
+
+        $notes = KolNote::with('user')
+            ->where('kol_id', $this->kol->id)
+            ->latest()
+            ->get();
+
         return view('livewire.kols.show', [
             'availablePersonas' => Persona::where('is_active', true)->orderBy('category')->orderBy('name')->get(),
             'availableProducts' => Product::where('is_active', true)->orderBy('category')->orderBy('name')->get(),
             'availableCampaigns' => $availableCampaigns,
+            'campaignDeals' => $campaignDeals,
+            'evaluations' => $evaluations,
+            'avgRehireScore' => $avgRehireScore,
+            'avgComplianceScore' => $avgComplianceScore,
+            'notes' => $notes,
         ])->layout('layouts.app');
     }
 }

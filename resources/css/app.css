@@ -40,6 +40,23 @@
         @apply transition-transform duration-100 ease-out active:scale-[0.98];
     }
 
+    /* Prevent @tailwindcss/forms padding from pushing <select> text down and match .btn-sm height (2rem / 32px) */
+    .select {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        font-weight: 600;
+    }
+
+    .select-sm,
+    .input-sm {
+        height: 2rem !important;
+        min-height: 2rem !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        font-size: 0.875rem !important;
+        line-height: calc(2rem - 2px) !important;
+    }
+
     /* Refined Surface Cards: Hairline crisp borders and 1px soft depth */
     .card-refined {
         @apply bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_0_rgba(15,23,42,0.03),0_1px_2px_-1px_rgba(15,23,42,0.03)];

@@ -41,7 +41,7 @@ class MockCampaignSeeder extends Seeder
             // 1. COMPLETED CAMPAIGN (Full workflow: Deals -> Published -> H+7 -> LLM)
             // =========================================================================
             $camp1 = Campaign::updateOrCreate(
-                ['name' => 'Torch Back-to-Campus & Commuter 2026'],
+                ['name' => 'Back-to-Campus & Commuter 2026'],
                 [
                     'created_by' => $creator->id,
                     'description' => 'Kampanye awareness backpack harian dan komuter untuk mahasiswa dan pekerja muda.',
@@ -49,8 +49,8 @@ class MockCampaignSeeder extends Seeder
                     'budget' => 15000000,
                     'target_views' => 500000,
                     'target_er' => 4.50,
-                    'objective' => 'Meningkatkan awareness lini backpack komuter Torch (Metro Ride 20L & Gaesa) dengan highlight kompartemen laptop 15 inci dan bahan water-resistant.',
-                    'sow' => "1. Buat 1 video Reels/TikTok berdurasi 45-60 detik.\n2. Tunjukkan kapasitas tas saat membawa laptop, tumbler, dan perlengkapan harian.\n3. Wajib mencantumkan hashtag #TorchCommuter #TemanPerjalanan dan tag @torch.id.\n4. Cantumkan link keranjang kuning / bio.",
+                    'objective' => 'Meningkatkan awareness lini produk komuter unggulan (Metro Ride 20L & Gaesa) dengan highlight kompartemen laptop 15 inci dan bahan water-resistant.',
+                    'sow' => "1. Buat 1 video Reels/TikTok berdurasi 45-60 detik.\n2. Tunjukkan kapasitas produk saat membawa laptop, tumbler, dan perlengkapan harian.\n3. Wajib mencantumkan hashtag #BrandCommuter #TemanPerjalanan dan tag @brand.id.\n4. Cantumkan link keranjang kuning / bio.",
                     'start_date' => now()->subDays(45)->toDateString(),
                     'end_date' => now()->subDays(15)->toDateString(),
                 ]
@@ -95,14 +95,14 @@ class MockCampaignSeeder extends Seeder
                     'compliance' => 88,
                     'rehire' => 86,
                     'sentiment' => ['positive' => 74, 'neutral' => 21, 'negative' => 4, 'spam' => 1],
-                    'narrative' => 'Format review jujur memicu diskusi aktif di kolom komentar. CPM sangat efisien di bawah benchmark Torch.',
+                    'narrative' => 'Format review jujur memicu diskusi aktif di kolom komentar. CPM sangat efisien di bawah benchmark Brand.',
                     'had_revision' => false,
                 ],
                 [
                     'kol' => 'Leonard Adrian',
                     'rate' => 1250000,
                     'platform' => 'instagram',
-                    'url' => 'https://www.instagram.com/reel/C9TorchCommuter01/',
+                    'url' => 'https://www.instagram.com/reel/C9BrandCommuter01/',
                     'views' => 54800,
                     'likes' => 2950,
                     'comments' => 120,
@@ -160,7 +160,7 @@ class MockCampaignSeeder extends Seeder
                         'submitted_by' => $submittedBy,
                         'submission_type' => 'draft',
                         'video_url' => 'https://drive.google.com/file/d/mock-commuter-v1',
-                        'caption_draft' => 'Draft awal review tas komuter Torch Metro Ride 20L.',
+                        'caption_draft' => 'Draft awal review tas komuter Metro Ride 20L.',
                         'version' => 1,
                         'status' => 'revision_requested',
                     ]);
@@ -181,7 +181,7 @@ class MockCampaignSeeder extends Seeder
                     'submission_type' => 'published',
                     'video_url' => 'https://drive.google.com/file/d/mock-commuter-final-' . ($idx + 1),
                     'live_content_url' => $entry['url'],
-                    'caption_draft' => 'Tas andalan buat ngampus dan kerja anti kehujanan! #TorchCommuter #TemanPerjalanan',
+                    'caption_draft' => 'Tas andalan buat ngampus dan kerja anti kehujanan! #BrandCommuter #TemanPerjalanan',
                     'version' => $entry['had_revision'] ? 2 : 1,
                     'status' => 'published',
                 ]);
@@ -206,7 +206,7 @@ class MockCampaignSeeder extends Seeder
                     'engagement_rate' => $entry['er'],
                     'comments_sample' => [
                         'Ini muat laptop 15 inch ga kak?',
-                        'Udah pake Torch 2 tahun masih awet banget!',
+                        'Udah pake produk ini 2 tahun masih awet banget!',
                         'Warnanya cakep, link di keranjang kuning ya?',
                     ],
                     'scraped_at' => $publishedAt->copy()->addDays(7),
@@ -219,7 +219,7 @@ class MockCampaignSeeder extends Seeder
                     'brief_compliance_details' => [
                         ['checkpoint' => 'Durasi 45-60 detik', 'passed' => true],
                         ['checkpoint' => 'Demo kompartemen laptop & water-resistant', 'passed' => true],
-                        ['checkpoint' => 'Hashtag #TorchCommuter & tag @torch.id', 'passed' => true],
+                        ['checkpoint' => 'Hashtag #BrandCommuter & tag @brand.id', 'passed' => true],
                     ],
                     'rehire_score' => $entry['rehire'],
                     'rehire_narrative' => $entry['narrative'],
@@ -231,7 +231,7 @@ class MockCampaignSeeder extends Seeder
             // 2. ACTIVE CAMPAIGN (All pipeline stages + Portal states)
             // =========================================================================
             $camp2 = Campaign::updateOrCreate(
-                ['name' => 'Torch Kanzaki Holiday Travel Series'],
+                ['name' => 'Kanzaki Holiday Travel Series'],
                 [
                     'created_by' => $creator->id,
                     'description' => 'Kampanye travel gear liburan akhir tahun fokus Kanzaki 30L cabin backpack & waistbag Takahiro.',
@@ -272,7 +272,7 @@ class MockCampaignSeeder extends Seeder
                         'submitted_by' => $kol->user_id ?? $creator->id,
                         'submission_type' => 'draft',
                         'video_url' => 'https://drive.google.com/file/d/mock-kanzaki-dendimas-approved',
-                        'caption_draft' => 'Packing 3 hari tanpa bagasi tercatat cukup pakai Torch Kanzaki 30L!',
+                        'caption_draft' => 'Packing 3 hari tanpa bagasi tercatat cukup pakai Kanzaki 30L!',
                         'version' => 1,
                         'status' => 'approved',
                     ]);
@@ -305,7 +305,7 @@ class MockCampaignSeeder extends Seeder
                         'reviewer_id' => $creator->id,
                         'timestamp_marker' => '00:08',
                         'feedback_type' => 'visual',
-                        'notes' => 'Logo Torch di bagian depan tas agak blur, mohon ambil ulang shot close-up 2 detik.',
+                        'notes' => 'Logo di bagian depan produk agak blur, mohon ambil ulang shot close-up 2 detik.',
                         'is_resolved' => false,
                     ]);
                     VideoReview::create([
@@ -405,7 +405,7 @@ class MockCampaignSeeder extends Seeder
             // 3. ACTIVE PROMO CAMPAIGN (Budget tersisa banyak untuk demo SPK)
             // =========================================================================
             $camp3 = Campaign::updateOrCreate(
-                ['name' => 'Torch Gifting & Everyday Carry Promo'],
+                ['name' => 'Gifting & Everyday Carry Promo'],
                 [
                     'created_by' => $creator->id,
                     'description' => 'Kampanye bundling kado fungsional dan tas harian compact.',
@@ -451,7 +451,7 @@ class MockCampaignSeeder extends Seeder
             // 4. DRAFT CAMPAIGN (Kosong, siap untuk demo SPK Rekomendasi dari nol)
             // =========================================================================
             $camp4 = Campaign::updateOrCreate(
-                ['name' => 'Torch Urban Cyclist & Outdoor Q4'],
+                ['name' => 'Urban Cyclist & Outdoor Q4'],
                 [
                     'created_by' => $creator->id,
                     'description' => 'Kampanye Q4 untuk segmen pesepeda urban dan aktivitas outdoor ringan.',

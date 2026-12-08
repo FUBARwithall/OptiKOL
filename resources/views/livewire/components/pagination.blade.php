@@ -34,7 +34,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
         @foreach ($elements as $element)
             {{-- "Three Dots" Separator --}}
             @if (is_string($element))
-                <span class="inline-flex h-8 min-w-[32px] px-1 items-center justify-center text-xs font-semibold text-slate-400">
+                <span class="inline-flex h-8 min-w-[32px] px-1 items-center justify-center text-sm font-semibold text-slate-400">
                     {{ $element }}
                 </span>
             @endif
@@ -43,7 +43,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
             @if (is_array($element))
                 @foreach ($element as $page => $url)
                     @if ($page == $paginator->currentPage())
-                        <span aria-current="page" class="inline-flex h-8 min-w-[32px] px-2.5 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white shadow-xs">
+                        <span aria-current="page" class="inline-flex h-8 min-w-[32px] px-2.5 items-center justify-center rounded-lg bg-primary text-sm font-bold text-white shadow-xs">
                             {{ $page }}
                         </span>
                     @else
@@ -52,7 +52,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                             wire:click="gotoPage({{ $page }}, '{{ $paginator->getPageName() }}')"
                             x-on:click="{{ $scrollIntoViewJsSnippet }}"
                             wire:loading.attr="disabled"
-                            class="inline-flex h-8 min-w-[32px] px-2.5 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus:outline-none focus:ring-1 focus:ring-primary/20"
+                            class="inline-flex h-8 min-w-[32px] px-2.5 items-center justify-center rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus:outline-none focus:ring-1 focus:ring-primary/20"
                             aria-label="Ke halaman {{ $page }}"
                         >
                             {{ $page }}

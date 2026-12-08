@@ -61,7 +61,6 @@ class CampaignTaskService
             $contentType = trim((string) ($row['content_type'] ?? 'video_review')) ?: 'video_review';
             $cleanBudget = preg_replace('/[^\d]/', '', (string) ($row['budget'] ?? '0'));
             $budget = $cleanBudget !== '' ? (float) $cleanBudget : 0.0;
-            $totalBudget += $budget;
 
             $dueDate = ! empty($row['due_date']) ? Carbon::parse($row['due_date'])->toDateString() : null;
             if ($dueDate && $campStart && $campEnd && ($dueDate < $campStart || $dueDate > $campEnd)) {
@@ -86,6 +85,10 @@ class CampaignTaskService
             } else {
                 $taskId = null;
                 $status = 'pending_draft';
+            }
+
+            if ($status !== 'cancelled') {
+                $totalBudget += $budget;
             }
 
             $normalized[] = [
@@ -130,12 +133,22 @@ class CampaignTaskService
             }
         }
 
-        $isDraftStage = in_array($deal->deal_status, ['contacted', 'prospecting', 'negotiating'], true);
-        if (! $isDraftStage && $deal->agreed_rate !== null && (float) $deal->agreed_rate > 0 && $totalBudget > 0 && abs($totalBudget - (float) $deal->agreed_rate) > 0.01 && ! $syncAgreedRate) {
-            $warnings[] = 'Total budget task berbeda dengan Agreed Rate deal sebelumnya.';
+        $currentAgreedRate = (float) ($deal->agreed_rate ?? 0);
+
+        if ($totalBudget > ($currentAgreedRate + 0.01)) {
+            return [
+                'success' => false,
+                'message' => 'Total budget seluruh task aktif (Rp ' . number_format($totalBudget, 0, ',', '.') . ') melebihi Agreed Rate deal (Rp ' . number_format($currentAgreedRate, 0, ',', '.') . '). Jumlah agregat task harus <= Agreed Rate.',
+                'warnings' => [],
+                'total_budget' => $totalBudget,
+            ];
         }
 
-        DB::transaction(function () use ($deal, $existingTasks, $keptIds, $normalized, $syncAgreedRate, $totalBudget) {
+        if ($currentAgreedRate > 0 && $totalBudget > 0 && ($currentAgreedRate - $totalBudget) > 0.01) {
+            $warnings[] = 'Total budget task (Rp ' . number_format($totalBudget, 0, ',', '.') . ') lebih rendah dari Agreed Rate deal (Rp ' . number_format($currentAgreedRate, 0, ',', '.') . ').';
+        }
+
+        DB::transaction(function () use ($deal, $existingTasks, $keptIds, $normalized) {
             // Delete only safe removed tasks
             $toDelete = $existingTasks->keys()->diff($keptIds)->all();
             if (! empty($toDelete)) {
@@ -153,10 +166,6 @@ class CampaignTaskService
                 } else {
                     $deal->tasks()->create($payload);
                 }
-            }
-
-            if ($syncAgreedRate && $totalBudget > 0) {
-                $deal->update(['agreed_rate' => $totalBudget]);
             }
         });
 
@@ -185,29 +194,57 @@ class CampaignTaskService
     }
 
     /**
-     * Sync parent CampaignTask status based on the latest submission lifecycle state.
+     * Sync parent CampaignTask status (and Deal Pipeline stage) based on the latest submission lifecycle state.
      */
     public function syncTaskStatusFromSubmission(VideoSubmission $submission): void
     {
-        if (! $submission->campaign_task_id) {
+        if ($submission->campaign_task_id) {
+            $task = CampaignTask::find($submission->campaign_task_id);
+            if ($task && ! in_array($task->status, ['cancelled', 'completed'], true)) {
+                $mappedStatus = match ($submission->status) {
+                    'pending_review' => 'in_review',
+                    'revision_requested' => 'revision_requested',
+                    'approved' => 'approved',
+                    'published' => 'published',
+                    default => null,
+                };
+
+                if ($mappedStatus && $task->status !== $mappedStatus) {
+                    $task->update(['status' => $mappedStatus]);
+                }
+            }
+        }
+
+        $deal = CampaignKol::with('tasks')->find($submission->campaign_kol_id);
+        if (! $deal || $deal->deal_status === 'rejected') {
             return;
         }
 
-        $task = CampaignTask::find($submission->campaign_task_id);
-        if (! $task || in_array($task->status, ['cancelled', 'completed'], true)) {
+        $activeTasks = $deal->tasks->where('status', '!=', 'cancelled');
+
+        if ($submission->status === 'revision_requested') {
+            if (in_array($deal->deal_status, ['deal_agreed', 'product_sent', 'awaiting_draft', 'confirmed'], true)) {
+                $deal->update(['deal_status' => 'revision_requested']);
+            }
             return;
         }
 
-        $mappedStatus = match ($submission->status) {
-            'pending_review' => 'in_review',
-            'revision_requested' => 'revision_requested',
-            'approved' => 'approved',
-            'published' => 'published',
-            default => null,
-        };
+        if ($submission->status === 'pending_review' && $deal->deal_status === 'revision_requested') {
+            $stillNeedsRevision = $activeTasks->contains(fn ($t) => $t->status === 'revision_requested');
+            if (! $stillNeedsRevision) {
+                $deal->update(['deal_status' => 'awaiting_draft']);
+            }
+            return;
+        }
 
-        if ($mappedStatus && $task->status !== $mappedStatus) {
-            $task->update(['status' => $mappedStatus]);
+        if (in_array($submission->status, ['approved', 'published'], true)) {
+            $allDone = $activeTasks->isNotEmpty()
+                ? $activeTasks->every(fn ($t) => in_array($t->status, ['approved', 'published', 'completed'], true))
+                : true;
+
+            if ($allDone && $deal->deal_status !== 'completed') {
+                $deal->update(['deal_status' => 'completed']);
+            }
         }
     }
 }

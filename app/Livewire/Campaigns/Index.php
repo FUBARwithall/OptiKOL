@@ -184,9 +184,9 @@ class Index extends Component
             $this->start_date = !empty($this->start_date) ? $this->start_date : null;
             $this->end_date = !empty($this->end_date) ? $this->end_date : null;
 
-            $cleanBudget = is_numeric($this->budget) ? (float)$this->budget : (float) preg_replace('/[^\d]/', '', (string)$this->budget);
+            $cleanBudget = (is_int($this->budget) || is_float($this->budget)) ? (float)$this->budget : (float) preg_replace('/[^\d]/', '', (string)$this->budget);
             $cleanViews = ($this->target_views !== '' && $this->target_views !== null)
-                ? (is_numeric($this->target_views) ? (int)$this->target_views : (int) preg_replace('/[^\d]/', '', (string)$this->target_views))
+                ? ((is_int($this->target_views) || is_float($this->target_views)) ? (int)$this->target_views : (int) preg_replace('/[^\d]/', '', (string)$this->target_views))
                 : null;
             $cleanEr = ($this->target_er !== '' && $this->target_er !== null) ? (float) str_replace(',', '.', (string)$this->target_er) : null;
 
@@ -224,9 +224,9 @@ class Index extends Component
         $this->end_date = !empty($this->end_date) ? $this->end_date : null;
 
         // Clean numeric formatted inputs (e.g. "20.000.000" -> 20000000)
-        $cleanBudget = is_numeric($this->budget) ? (float)$this->budget : (float) preg_replace('/[^\d]/', '', (string)$this->budget);
+        $cleanBudget = (is_int($this->budget) || is_float($this->budget)) ? (float)$this->budget : (float) preg_replace('/[^\d]/', '', (string)$this->budget);
         $cleanViews = ($this->target_views !== '' && $this->target_views !== null)
-            ? (is_numeric($this->target_views) ? (int)$this->target_views : (int) preg_replace('/[^\d]/', '', (string)$this->target_views))
+            ? ((is_int($this->target_views) || is_float($this->target_views)) ? (int)$this->target_views : (int) preg_replace('/[^\d]/', '', (string)$this->target_views))
             : null;
         $cleanEr = ($this->target_er !== '' && $this->target_er !== null) ? (float) str_replace(',', '.', (string)$this->target_er) : null;
 

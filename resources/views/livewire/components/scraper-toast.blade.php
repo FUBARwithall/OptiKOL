@@ -42,7 +42,7 @@
                 {{-- Toast Content --}}
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="truncate text-xs font-bold leading-none text-slate-900">
+                        <p class="truncate text-sm font-bold leading-none text-slate-900">
                             @if($isRunning)
                                 Scraping: {{ $job['kol_name'] ?? 'KOL' }}
                             @elseif($status === 'completed')
@@ -72,7 +72,7 @@
                         </button>
                     </div>
 
-                    <p class="mt-1.5 truncate text-[11px] leading-none text-slate-600">
+                    <p class="mt-1.5 truncate text-xs leading-none text-slate-600">
                         @if($isRunning)
                             @if($job['is_content'] ?? false)
                                 {{ $job['message'] ?? 'Mengambil metrik H+7...' }}
@@ -92,7 +92,7 @@
                         <button
                             type="button"
                             wire:click="retryFailed"
-                            class="mt-2 inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-bold text-white transition-colors hover:bg-rose-700"
+                            class="mt-2 inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-bold text-white transition-colors hover:bg-rose-700"
                         >
                             <x-icon name="o-arrow-path" class="h-3 w-3" />
                             Coba lagi

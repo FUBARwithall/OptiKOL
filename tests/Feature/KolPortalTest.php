@@ -70,7 +70,7 @@ test('dashboard displays kol portal overview and action items for kol role and o
     $this->actingAs($kolUser)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('Torch Creator Portal')
+        ->assertSee('Creator Portal')
         ->assertSee('Budi Kreator')
         ->assertSee('Action Items')
         ->assertSee('Torch Kashiwa Launch: Menunggu draf video pertama Anda')
@@ -81,7 +81,7 @@ test('dashboard displays kol portal overview and action items for kol role and o
     $this->actingAs($specialist)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('Torch Influencer Ops')
+        ->assertSee('Influencer Ops')
         ->assertSee('Benchmark Evaluasi Biaya');
 });
 
@@ -423,4 +423,43 @@ test('kol login ignores ops intended url and redirects safely to dashboard', fun
         ->set('form.password', 'password123')
         ->call('login')
         ->assertRedirect(route('dashboard', absolute: false));
+});
+
+
+test('kol can update login email in portal profile while master kol name stays unchanged', function () {
+    $kolUser = User::factory()->create([
+        'role' => 'kol',
+        'name' => 'Creator Portal',
+        'email' => 'lama@mgmail.com',
+    ]);
+    $otherUser = User::factory()->create([
+        'role' => 'kol',
+        'email' => 'dipakai@gmail.com',
+    ]);
+    $kol = Kol::create([
+        'user_id' => $kolUser->id,
+        'name' => 'Master Name',
+        'email' => 'lama@mgmail.com',
+        'rate_card' => 1500000,
+    ]);
+
+    $this->actingAs($kolUser);
+
+    // Reject duplicate email
+    Livewire::test(Profile::class)
+        ->set('email', $otherUser->email)
+        ->call('updateProfile')
+        ->assertHasErrors(['email']);
+
+    // Update to valid new email
+    Livewire::test(Profile::class)
+        ->set('email', 'baru@gmail.com')
+        ->set('real_name', 'Nama Penerima Baru')
+        ->call('updateProfile')
+        ->assertHasNoErrors();
+
+    expect($kolUser->fresh()->email)->toBe('baru@gmail.com')
+        ->and($kol->fresh()->email)->toBe('baru@gmail.com')
+        ->and($kol->fresh()->real_name)->toBe('Nama Penerima Baru')
+        ->and($kol->fresh()->name)->toBe('Master Name');
 });

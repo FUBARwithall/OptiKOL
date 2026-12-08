@@ -109,7 +109,7 @@ test('kol can be created without manual metrics without violating not-null colum
 });
 
 test('removing a platform requires confirmation and deletes its scraped history', function () {
-    $user = User::factory()->create(['role' => 'kol_specialist']);
+    $user = User::factory()->create(['role' => 'admin']);
     $kol = Kol::create(['name' => 'Two Platforms', 'rate_card' => 1000000]);
 
     $tiktok = KolSocial::create([
@@ -172,7 +172,7 @@ test('removing a platform requires confirmation and deletes its scraped history'
 });
 
 test('editing manual metrics updates the primary account and aggregates', function () {
-    $user = User::factory()->create(['role' => 'kol_specialist']);
+    $user = User::factory()->create(['role' => 'admin']);
     $kol = Kol::create(['name' => 'Manual Editor', 'rate_card' => 1000000]);
 
     $social = KolSocial::create([
@@ -243,7 +243,7 @@ test('aggregate recalculation clears stale cpm values when inputs disappear', fu
 });
 
 test('removing the primary platform does not copy its metrics to the next account', function () {
-    $user = User::factory()->create(['role' => 'kol_specialist']);
+    $user = User::factory()->create(['role' => 'admin']);
     $kol = Kol::create(['name' => 'Primary Switch', 'rate_card' => 1000000]);
 
     KolSocial::create([
@@ -324,4 +324,85 @@ test('filterByCpm toggles cpm filter array without type error', function () {
         ->assertSet('cpmFilter', ['worth_it'])
         ->call('filterByCpm', 'worth_it')
         ->assertSet('cpmFilter', []);
+});
+
+test('kol rate card accepts Indonesian thousands format and assign modal shows fit score and remaining budget', function () {
+    $user = User::factory()->create(['role' => 'admin']);
+
+    Livewire::actingAs($user)
+        ->test(\App\Livewire\Kols\Index::class)
+        ->call('openCreateModal')
+        ->set('name', 'Kreator Ribuan')
+        ->set('rate_card', '500.000')
+        ->set('accounts', [
+            ['platform' => 'tiktok', 'username' => 'kreatorribuan', 'rate_card' => '1.500.000'],
+        ])
+        ->call('saveKol')
+        ->assertHasNoErrors();
+
+    $kol = Kol::where('name', 'Kreator Ribuan')->with('socials')->first();
+    expect($kol)->not->toBeNull();
+    expect((float) $kol->rate_card)->toBe(500000.0);
+    expect((float) $kol->socials->first()->rate_card)->toBe(1500000.0);
+
+    $campaign = \App\Models\Campaign::create([
+        'name' => 'Campaign Fit Test',
+        'status' => 'active',
+        'budget' => 12000000,
+        'created_by' => $user->id,
+    ]);
+
+    Livewire::actingAs($user)
+        ->test(\App\Livewire\Kols\Index::class)
+        ->call('openAssignCampaignModal', $kol->id)
+        ->assertSee('Campaign Fit Test')
+        ->assertSee('Sisa Rp 12.000.000')
+        ->assertSee('Skor ');
+});
+
+
+test('only admin can edit or delete kol records and email syncs to linked portal user', function () {
+    $specialist = User::factory()->create(['role' => 'kol_specialist']);
+    $admin = User::factory()->create(['role' => 'admin']);
+    $portalUser = User::factory()->create(['role' => 'kol', 'email' => 'typo@mgmail.com']);
+    $kol = Kol::create([
+        'user_id' => $portalUser->id,
+        'name' => 'Creator Lama',
+        'email' => 'typo@mgmail.com',
+        'rate_card' => 2000000,
+    ]);
+    KolSocial::create([
+        'kol_id' => $kol->id,
+        'platform' => 'tiktok',
+        'username' => 'creatorlama',
+        'profile_url' => 'https://www.tiktok.com/@creatorlama',
+    ]);
+
+    // KOL Specialist cannot see Edit/Delete actions or invoke edit/delete methods
+    Livewire::actingAs($specialist)
+        ->test(\App\Livewire\Kols\Index::class)
+        ->assertDontSee('Edit Data KOL')
+        ->assertDontSeeHtml('wire:click="confirmDelete')
+        ->call('openEditModal', $kol->id)
+        ->assertForbidden();
+
+    Livewire::actingAs($specialist)
+        ->test(\App\Livewire\Kols\Index::class)
+        ->call('confirmDelete', $kol->id)
+        ->assertForbidden();
+
+    // Admin can edit KOL name & email and linked user email is synced
+    Livewire::actingAs($admin)
+        ->test(\App\Livewire\Kols\Index::class)
+        ->assertSee('Edit Data KOL')
+        ->call('openEditModal', $kol->id)
+        ->assertSet('email', 'typo@mgmail.com')
+        ->set('name', 'Creator Baru')
+        ->set('email', 'creator.baru@gmail.com')
+        ->call('saveKol')
+        ->assertHasNoErrors();
+
+    expect($kol->fresh()->name)->toBe('Creator Baru')
+        ->and($kol->fresh()->email)->toBe('creator.baru@gmail.com')
+        ->and($portalUser->fresh()->email)->toBe('creator.baru@gmail.com');
 });

@@ -2,15 +2,14 @@
 
 use App\Livewire\Videos\ReviewIndex;
 use App\Models\CampaignTask;
-use App\Services\WahaService;
+use App\Services\KolChatService;
 
-test('waha service normalizes indonesian numbers and chat ids', function () {
-    $waha = new WahaService();
+test('kol chat service normalizes indonesian numbers and builds wa.me links', function () {
+    $chat = new KolChatService();
 
-    expect($waha->formatPhone('0812-3456-7890'))->toBe('6281234567890')
-        ->and($waha->formatPhone('+62 812 3456 7890'))->toBe('6281234567890')
-        ->and($waha->toChatId('081234567890'))->toBe('6281234567890@c.us')
-        ->and($waha->generateWaMeLink('081234567890', 'Halo Kak'))->toContain('https://wa.me/6281234567890?text=Halo%20Kak');
+    expect($chat->formatPhone('0812-3456-7890'))->toBe('6281234567890')
+        ->and($chat->formatPhone('+62 812 3456 7890'))->toBe('6281234567890')
+        ->and($chat->whatsappUrl('081234567890', 'Halo Kak'))->toContain('https://wa.me/6281234567890?text=Halo%20Kak');
 });
 
 test('campaign task filters content types strictly per platform', function () {

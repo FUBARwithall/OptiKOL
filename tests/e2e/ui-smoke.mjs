@@ -212,7 +212,7 @@ async function main() {
         await login(kolPage, KOL_EMAIL, KOL_PASSWORD);
 
         for (const [path, text] of [
-            ['/dashboard', 'Torch Creator Portal'],
+            ['/dashboard', 'Creator Portal'],
             ['/portal/deliverables', 'My Deliverables'],
             ['/portal/submissions', 'Submit'],
             ['/portal/revisions', 'Revision'],

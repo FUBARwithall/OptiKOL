@@ -24,14 +24,15 @@ class ContentScraperService
             @set_time_limit(120);
         }
 
-        $token = AppSetting::get('apify_api_token') ?: config('services.apify.token');
+        $profileScraper = app(ProfileScraperService::class);
+        $token = $profileScraper->resolveToken();
 
-        if (empty($token)) {
+        if (! $token) {
             $content->update(['scrape_status' => 'failed']);
 
             return [
                 'success' => false,
-                'message' => 'APIFY_API_TOKEN belum dikonfigurasi di Pengaturan API.',
+                'message' => 'Token Apify belum dikonfigurasi di Pengaturan API.',
                 'metric' => null,
             ];
         }
@@ -60,7 +61,7 @@ class ContentScraperService
 
                 return [
                     'success' => false,
-                    'message' => "Gagal menjalankan Apify actor: {$errMsg}",
+                    'message' => $profileScraper->formatApifyError($runResponse->status(), $errMsg),
                     'metric' => null,
                 ];
             }

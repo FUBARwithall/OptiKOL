@@ -11,7 +11,15 @@ class KolSocial extends Model
 {
     use HasFactory, HasUuids;
 
+    public const STALE_AFTER_DAYS = 14;
+
     protected $guarded = ['id'];
+
+    public function isStale(): bool
+    {
+        return $this->last_scraped_at !== null
+            && $this->last_scraped_at->lt(now()->subDays(self::STALE_AFTER_DAYS));
+    }
 
     protected function casts(): array
     {

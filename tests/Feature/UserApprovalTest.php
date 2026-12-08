@@ -105,3 +105,13 @@ test('admin can reject pending user with reason and cannot reject self', functio
     expect($pending->approval_status)->toBe('rejected')
         ->and($pending->rejection_reason)->toBe('Bukan tim Torch');
 });
+
+test('approve and reject modal submit buttons stay inside their form elements', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin);
+
+    $html = Livewire::test(Approvals::class)->html();
+
+    expect($html)->toMatch('/wire:submit\.prevent="confirmApprove"[\s\S]*?Setujui Akun[\s\S]*?<\/form>/')
+        ->and($html)->toMatch('/wire:submit\.prevent="confirmReject"[\s\S]*?Tolak Akun[\s\S]*?<\/form>/');
+});

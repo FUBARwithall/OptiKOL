@@ -39,8 +39,8 @@ class Deliverables extends Component
             ->findOrFail($campaignKolId);
 
         $camp = $deal->campaign;
-        $this->sowCampaignName = $camp?->name ?? 'Kampanye Torch';
-        $this->sowText = $deal->sow_content ?: ($camp?->sow ?: 'Belum ada rincian SoW tertulis. Silakan hubungi PIC KOL Specialist Torch.');
+        $this->sowCampaignName = $camp?->name ?? 'Kampanye';
+        $this->sowText = $deal->sow_content ?: ($camp?->sow ?: 'Belum ada rincian SoW tertulis. Silakan hubungi PIC KOL Specialist.');
         $this->sowStatusLabel = strtoupper(str_replace('_', ' ', $deal->deal_status ?: 'contacted'));
         $this->sowPeriod = ($camp?->start_date && $camp?->end_date)
             ? $camp->start_date->format('d M Y') . ' – ' . $camp->end_date->format('d M Y')

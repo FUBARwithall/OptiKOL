@@ -1,44 +1,23 @@
-<div class="space-y-6">
-    @inject('wahaService', 'App\Services\WahaService')
+<div class="space-y-5">
+    @inject('chatService', 'App\Services\KolChatService')
 
     {{-- HEADER --}}
-    <div class="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-3.5 border-b border-slate-200/80 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center justify-center rounded-lg bg-emerald-50 p-1.5 text-emerald-600">
-                    <x-icon name="o-chat-bubble-left-right" class="h-5 w-5" />
-                </span>
-                <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">SoW & WA Broadcast</h1>
-            </div>
-            <p class="mt-1 text-xs text-slate-500">
-                Penyusunan Scope of Work (SoW) terpadu dan distribusi massal via WhatsApp HTTP API (WAHA) atau direct web chat.
+            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">SoW &amp; Broadcast</h1>
+            <p class="mt-1 text-sm text-slate-500">
+                Susun draf Scope of Work sekali, lalu kirim langsung ke Internal Chat KOL atau buka via WhatsApp Web.
             </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-            {{-- WAHA Connection Status Badge --}}
-            @if($isWahaConfigured)
-                <span class="inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-mono font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80">
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                    WAHA Connected
-                </span>
-            @else
-                <a
-                    href="{{ route('settings.index') }}"
-                    class="inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-mono font-medium text-amber-700 bg-amber-50 border border-amber-200/80 hover:bg-amber-100 transition-colors"
-                    title="Klik untuk konfigurasi URL & Session WAHA"
-                >
-                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-                    WAHA Unconfigured (Web Mode)
-                </a>
-            @endif
-
+        <div class="flex flex-wrap items-center gap-2.5">
             {{-- Campaign Selector --}}
             <div class="flex items-center gap-2">
-                <label class="text-xs font-semibold text-slate-500">Kampanye:</label>
+                <label for="broadcast-campaign-select" class="text-sm font-semibold text-slate-500">Kampanye</label>
                 <select
+                    id="broadcast-campaign-select"
                     wire:model.live="campaignId"
-                    class="select select-bordered select-sm text-xs font-bold text-slate-800 focus:border-primary focus:ring-1 focus:ring-primary min-w-[200px]"
+                    class="select select-bordered select-sm min-w-[210px] bg-white text-sm font-semibold text-slate-800 focus:border-primary focus:ring-1 focus:ring-primary"
                 >
                     <option value="">-- Pilih Kampanye --</option>
                     @foreach($campaigns as $camp)
@@ -50,97 +29,178 @@
     </div>
 
     @if(!$campaignId)
-        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-12 text-center">
-            <x-icon name="o-megaphone" class="mx-auto h-10 w-10 text-slate-400" />
-            <h3 class="mt-2 text-sm font-bold text-slate-800">Pilih Kampanye</h3>
-            <p class="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-                Silakan pilih kampanye untuk melihat daftar KOL penerima dan menyiapkan template Scope of Work.
+        <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-12 text-center">
+            <x-icon name="o-megaphone" class="mx-auto h-10 w-10 text-slate-300" />
+            <h3 class="mt-3 text-sm font-bold text-slate-800">Pilih Kampanye Terlebih Dahulu</h3>
+            <p class="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                Pilih kampanye pada menu di atas untuk melihat daftar penerima KOL dan menyusun template Scope of Work.
             </p>
         </div>
     @else
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {{-- COMPACT PROGRESS STRIP --}}
+        @php
+            $totalCount = $broadcastStats['total'] ?? 0;
+            $sentCount = $broadcastStats['sent'] ?? 0;
+            $pendingCount = $broadcastStats['pending'] ?? 0;
+            $progressPct = $totalCount > 0 ? round(($sentCount / $totalCount) * 100) : 0;
+        @endphp
+        @if($totalCount > 0)
+            <div class="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-1 items-center gap-4">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-bold text-slate-800">Progres Distribusi SoW</span>
+                            <span class="text-sm font-semibold tabular-nums text-emerald-700">{{ $sentCount }}/{{ $totalCount }} KOL</span>
+                            <span class="text-xs tabular-nums text-slate-400">({{ $progressPct }}%)</span>
+                        </div>
+                        <div class="mt-1.5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-100">
+                            <div
+                                class="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                                style="width: {{ $progressPct }}%"
+                            ></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 text-sm">
+                    <div class="flex items-center gap-1.5 text-slate-600">
+                        <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                        <span class="tabular-nums font-semibold text-slate-800">{{ $sentCount }}</span>
+                        <span class="text-slate-500">Terkirim</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-slate-600">
+                        <span class="h-2 w-2 rounded-full bg-slate-300"></span>
+                        <span class="tabular-nums font-semibold text-slate-800">{{ $pendingCount }}</span>
+                        <span class="text-slate-500">Belum Kirim</span>
+                    </div>
+                    @if($pendingCount > 0)
+                        <button
+                            type="button"
+                            wire:click="selectPending"
+                            class="btn btn-ghost btn-xs rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100 active:scale-[0.97] transition-all"
+                        >
+                            Pilih Belum Kirim ({{ $pendingCount }})
+                        </button>
+                    @endif
+                </div>
+            </div>
+        @endif
+
+        <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
             {{-- LEFT COLUMN: RECIPIENTS TABLE (7 Cols) --}}
-            <div class="lg:col-span-7 space-y-4">
-                {{-- Filter & Actions Bar --}}
-                <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-xl border border-slate-200/80 shadow-xs">
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-xs font-bold text-slate-700">Filter Status:</span>
-                        <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+            <div class="space-y-3 lg:col-span-7">
+                {{-- Filter Bar --}}
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 shadow-xs">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="inline-flex flex-wrap rounded-lg bg-slate-100/90 p-0.5 text-sm font-semibold">
                             <button
                                 type="button"
                                 wire:click="$set('statusFilter', 'all')"
-                                class="rounded-md px-2.5 py-1 transition-all {{ $statusFilter === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700' }}"
+                                class="rounded-md px-2.5 py-1 transition-all tabular-nums {{ $statusFilter === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800' }}"
                             >
-                                Semua ({{ $deals->count() }})
+                                Semua ({{ $statusCounts['all'] ?? 0 }})
                             </button>
                             <button
                                 type="button"
                                 wire:click="$set('statusFilter', 'deal_agreed')"
-                                class="rounded-md px-2.5 py-1 transition-all {{ $statusFilter === 'deal_agreed' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500 hover:text-emerald-700' }}"
+                                class="rounded-md px-2.5 py-1 transition-all tabular-nums {{ $statusFilter === 'deal_agreed' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500 hover:text-emerald-700' }}"
                             >
-                                Deal Agreed
+                                Deal Agreed ({{ $statusCounts['deal_agreed'] ?? 0 }})
                             </button>
                             <button
                                 type="button"
                                 wire:click="$set('statusFilter', 'negotiating')"
-                                class="rounded-md px-2.5 py-1 transition-all {{ $statusFilter === 'negotiating' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-500 hover:text-amber-700' }}"
+                                class="rounded-md px-2.5 py-1 transition-all tabular-nums {{ $statusFilter === 'negotiating' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-500 hover:text-amber-700' }}"
                             >
-                                Negosiasi
+                                Negosiasi ({{ $statusCounts['negotiating'] ?? 0 }})
                             </button>
                             <button
                                 type="button"
                                 wire:click="$set('statusFilter', 'contacted')"
-                                class="rounded-md px-2.5 py-1 transition-all {{ $statusFilter === 'contacted' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700' }}"
+                                class="rounded-md px-2.5 py-1 transition-all tabular-nums {{ $statusFilter === 'contacted' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800' }}"
                             >
-                                Contacted
+                                Contacted ({{ $statusCounts['contacted'] ?? 0 }})
                             </button>
                         </div>
                     </div>
 
-                    @if(!empty($selectedKols))
-                        <button
-                            type="button"
-                            wire:click="sendBulk"
-                            class="btn btn-primary btn-xs gap-1.5 text-xs font-semibold active:scale-[0.98] transition-transform duration-150 ease-out"
-                        >
-                            <x-icon name="o-paper-airplane" class="h-3.5 w-3.5" />
-                            Broadcast ke {{ count($selectedKols) }} KOL
-                        </button>
-                    @endif
+                    <span class="text-xs text-slate-400">
+                        Klik nama KOL untuk pratinjau
+                    </span>
                 </div>
 
-                {{-- Table --}}
-                <div class="rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-xs">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
+                {{-- Contextual Bulk Action Bar --}}
+                @if(!empty($selectedKols))
+                    <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-primary/20 bg-primary/[0.04] px-3.5 py-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <span class="inline-flex h-6 min-w-[24px] items-center justify-center rounded-md bg-primary px-1.5 text-xs font-bold tabular-nums text-white">
+                                {{ count($selectedKols) }}
+                            </span>
+                            <span class="text-sm font-semibold text-slate-800">KOL terpilih</span>
+                            <button
+                                type="button"
+                                wire:click="clearSelection"
+                                class="text-xs font-medium text-slate-500 hover:text-slate-800 underline underline-offset-2"
+                            >
+                                Batal
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                wire:click="sendBulkInternal"
+                                wire:loading.attr="disabled"
+                                wire:target="sendBulkInternal"
+                                class="btn btn-primary btn-xs h-7 gap-1.5 rounded-lg px-3 text-sm font-semibold active:scale-[0.97] transition-all"
+                            >
+                                <span wire:loading.remove wire:target="sendBulkInternal" class="inline-flex items-center gap-1.5">
+                                    <x-icon name="o-chat-bubble-left-ellipsis" class="h-3.5 w-3.5" />
+                                    Kirim Chat Internal ({{ count($selectedKols) }})
+                                </span>
+                                <span wire:loading wire:target="sendBulkInternal" class="inline-flex items-center gap-1.5">
+                                    <span class="loading loading-spinner loading-xs"></span>
+                                    Mengirim...
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Recipients Table --}}
+                <div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-visible">
+                    <div class="overflow-x-auto lg:overflow-visible">
+                        <table class="w-full border-collapse text-left">
                             <thead>
-                                <tr class="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                    <th class="py-3 pl-4 pr-2 text-left">
+                                <tr class="border-b border-slate-200/80 bg-slate-50/80 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                    <th class="w-10 rounded-tl-2xl py-3 pl-4 pr-2 text-left">
                                         <input
                                             type="checkbox"
                                             wire:model.live="selectAll"
                                             class="checkbox checkbox-xs rounded border-slate-300 checkbox-primary"
                                         />
                                     </th>
-                                    <th class="py-3 px-3 text-left">KOL & Kontak</th>
-                                    <th class="py-3 px-3 text-center">Status Deal</th>
-                                    <th class="py-3 px-3 text-center">Status SoW</th>
-                                    <th class="py-3 pl-3 pr-4 text-right">Aksi</th>
+                                    <th class="py-3 px-3 text-left">KOL &amp; Kanal</th>
+                                    <th class="py-3 px-2.5 text-center">Deal</th>
+                                    <th class="py-3 px-2.5 text-center">SoW</th>
+                                    <th class="rounded-tr-2xl py-3 pl-2.5 pr-4 text-right">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100 text-xs">
+                            <tbody class="divide-y divide-slate-100 text-sm">
                                 @forelse($deals as $deal)
                                     @php
                                         $kol = $deal->kol;
                                         $hasPhone = !blank($kol->phone);
-                                        $formattedPhone = $wahaService->formatPhone($kol->phone);
                                         $renderedMsg = $this->renderTemplate($deal);
-                                        $waMeUrl = $wahaService->generateWaMeLink($kol->phone, $renderedMsg);
+                                        $waMeUrl = $hasPhone ? $chatService->whatsappUrl($kol->phone, $renderedMsg) : null;
                                         $isSelected = in_array((string)$deal->id, $selectedKols);
+                                        $isPreviewed = $previewDeal && $previewDeal->id === $deal->id;
+                                        $initials = strtoupper(mb_substr(trim($kol->name ?? 'K'), 0, 2));
+                                        $activeTaskCount = $deal->tasks->where('status', '!=', 'cancelled')->count();
                                     @endphp
-                                    <tr class="hover:bg-slate-50/80 transition-colors {{ $isSelected ? 'bg-primary/5' : '' }}">
+                                    <tr class="transition-colors {{ $isSelected ? 'bg-primary/[0.05]' : ($isPreviewed ? 'bg-slate-50/90' : 'hover:bg-slate-50/60') }}">
                                         {{-- Checkbox --}}
-                                        <td class="py-3 pl-4 pr-2 text-left">
+                                        <td class="py-3 pl-4 pr-2 align-middle">
                                             <input
                                                 type="checkbox"
                                                 value="{{ $deal->id }}"
@@ -150,89 +210,150 @@
                                         </td>
 
                                         {{-- KOL & Contact --}}
-                                        <td class="py-3 px-3 text-left">
-                                            <div class="font-bold text-slate-900">{{ $kol->name }}</div>
-                                            <div class="flex items-center gap-1.5 text-[11px] text-slate-400">
-                                                @if($hasPhone)
-                                                    <span class="font-mono text-slate-600">{{ $kol->phone }}</span>
-                                                @else
-                                                    <span class="text-rose-500 font-semibold italic">Nomor HP Kosong</span>
-                                                @endif
-                                            </div>
+                                        <td class="py-3 px-3 align-middle">
+                                            <button
+                                                type="button"
+                                                wire:click="$set('previewDealId', '{{ $deal->id }}')"
+                                                class="group flex items-center gap-2.5 text-left"
+                                            >
+                                                <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors {{ $isPreviewed ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600 group-hover:bg-primary/10 group-hover:text-primary' }}">
+                                                    {{ $initials }}
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <span class="truncate font-bold text-slate-900 group-hover:text-primary transition-colors">
+                                                            {{ $kol->name }}
+                                                        </span>
+                                                        @if($isPreviewed)
+                                                            <span class="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+                                                                Preview
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+                                                        @if($hasPhone)
+                                                            <span class="font-mono tabular-nums text-slate-500">{{ $kol->phone }}</span>
+                                                        @else
+                                                            <span class="text-slate-400">Portal Internal Chat</span>
+                                                        @endif
+                                                        @if($activeTaskCount > 0)
+                                                            <span class="text-slate-300">•</span>
+                                                            <span class="tabular-nums text-slate-500">{{ $activeTaskCount }} task</span>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            </button>
                                         </td>
 
                                         {{-- Deal Status --}}
-                                        <td class="py-3 px-3 text-center">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase
-                                                {{ $deal->deal_status === 'deal_agreed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                                                   ($deal->deal_status === 'negotiating' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600 border border-slate-200') }}">
+                                        <td class="py-3 px-2.5 text-center align-middle">
+                                            <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold capitalize
+                                                {{ $deal->deal_status === 'deal_agreed' ? 'bg-emerald-50 text-emerald-700' :
+                                                   ($deal->deal_status === 'negotiating' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600') }}">
                                                 {{ str_replace('_', ' ', $deal->deal_status) }}
                                             </span>
                                         </td>
 
                                         {{-- SoW Status --}}
-                                        <td class="py-3 px-3 text-center">
+                                        <td class="py-3 px-2.5 text-center align-middle">
                                             @if($deal->sow_sent_at)
-                                                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                                                    <x-icon name="o-check-circle" class="h-3.5 w-3.5 text-emerald-600" />
+                                                <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                                                    <x-icon name="o-check-circle" class="h-3.5 w-3.5 text-emerald-500" />
                                                     Terkirim
                                                 </span>
-                                                <span class="block text-[9px] text-slate-400 font-mono">{{ $deal->sow_sent_at->format('d/m H:i') }}</span>
+                                                <span class="block text-xs tabular-nums text-slate-400">{{ $deal->sow_sent_at->format('d/m H:i') }}</span>
                                             @else
-                                                <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
+                                                <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
                                                     <x-icon name="o-clock" class="h-3.5 w-3.5 text-slate-300" />
-                                                    Belum Kirim
+                                                    Belum
                                                 </span>
                                             @endif
                                         </td>
 
-                                        {{-- Actions --}}
-                                        <td class="py-3 pl-3 pr-4 text-right">
-                                            <div class="flex items-center justify-end gap-1.5">
-                                                {{-- Preview Button --}}
+                                        {{-- Actions (Three Dots Dropdown) --}}
+                                        <td class="py-3 pl-2.5 pr-4 text-right align-middle whitespace-nowrap">
+                                            <div class="dropdown dropdown-end {{ ($loop->count > 3 && $loop->iteration > ($loop->count - 3)) ? 'dropdown-top' : '' }}">
                                                 <button
+                                                    tabindex="0"
                                                     type="button"
-                                                    wire:click="$set('previewDealId', '{{ $deal->id }}')"
-                                                    title="Pratinjau pesan untuk KOL ini"
-                                                    class="btn btn-ghost btn-xs text-slate-500 hover:text-primary px-1.5"
+                                                    class="btn btn-ghost btn-square btn-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                                                    title="Menu Aksi"
+                                                    aria-label="Aksi untuk {{ $kol->name }}"
                                                 >
-                                                    <x-icon name="o-eye" class="h-3.5 w-3.5" />
+                                                    <x-icon name="o-ellipsis-vertical" class="h-4 w-4" />
                                                 </button>
-
-                                                @if($hasPhone)
-                                                    {{-- Fallback 1-Click WhatsApp Direct --}}
-                                                    <a
-                                                        href="{{ $waMeUrl }}"
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        wire:click="markAsSent('{{ $deal->id }}')"
-                                                        title="Buka WhatsApp Web langsung"
-                                                        class="btn btn-outline btn-xs gap-1 border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 active:scale-[0.98] transition-all"
-                                                    >
-                                                        <x-icon name="o-arrow-top-right-on-square" class="h-3 w-3" />
-                                                        WA Web
-                                                    </a>
-
-                                                    {{-- WAHA API Send Button --}}
-                                                    @if($isWahaConfigured)
+                                                <ul
+                                                    tabindex="0"
+                                                    class="dropdown-content menu z-50 w-52 space-y-0.5 rounded-xl border border-slate-200/80 bg-white p-1.5 text-left text-sm font-medium shadow-xl"
+                                                >
+                                                    <li>
                                                         <button
                                                             type="button"
-                                                            wire:click="sendSingle('{{ $deal->id }}')"
-                                                            title="Kirim via WAHA API"
-                                                            class="btn btn-primary btn-xs gap-1 active:scale-[0.98] transition-transform duration-150 ease-out"
+                                                            wire:click="sendSingleInternal('{{ $deal->id }}')"
+                                                            wire:loading.attr="disabled"
+                                                            wire:target="sendSingleInternal('{{ $deal->id }}')"
+                                                            class="font-semibold text-primary hover:bg-primary/5"
                                                         >
-                                                            <x-icon name="o-paper-airplane" class="h-3 w-3" />
-                                                            Kirim
+                                                            <x-icon name="o-chat-bubble-left-ellipsis" class="h-3.5 w-3.5 text-primary" />
+                                                            Kirim via Internal Chat
                                                         </button>
+                                                    </li>
+
+                                                    @if($hasPhone && $waMeUrl)
+                                                        <li>
+                                                            <a
+                                                                href="{{ $waMeUrl }}"
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                wire:click="markAsSent('{{ $deal->id }}')"
+                                                                class="text-slate-700 hover:text-emerald-700"
+                                                            >
+                                                                <x-icon name="o-arrow-top-right-on-square" class="h-3.5 w-3.5 text-emerald-600" />
+                                                                Kirim via WA Web
+                                                            </a>
+                                                        </li>
+                                                    @else
+                                                        <li class="disabled">
+                                                            <span class="cursor-not-allowed text-slate-400">
+                                                                <x-icon name="o-arrow-top-right-on-square" class="h-3.5 w-3.5 text-slate-300" />
+                                                                <span class="flex flex-col leading-tight">
+                                                                    <span>Kirim via WA Web</span>
+                                                                    <span class="text-xs font-normal text-slate-400">Nomor HP belum diisi</span>
+                                                                </span>
+                                                            </span>
+                                                        </li>
                                                     @endif
-                                                @endif
+
+                                                    <li>
+                                                        <button
+                                                            type="button"
+                                                            wire:click="$set('previewDealId', '{{ $deal->id }}')"
+                                                            class="text-slate-700 hover:text-primary"
+                                                        >
+                                                            <x-icon name="o-eye" class="h-3.5 w-3.5 text-slate-500" />
+                                                            Pratinjau Pesan
+                                                        </button>
+                                                    </li>
+
+                                                    <li class="my-1 border-t border-slate-100"></li>
+
+                                                    <li>
+                                                        <a
+                                                            href="{{ route('messages.index', ['kol' => $deal->kol_id]) }}"
+                                                            class="text-slate-700 hover:text-primary"
+                                                        >
+                                                            <x-icon name="o-chat-bubble-left-right" class="h-3.5 w-3.5 text-slate-500" />
+                                                            Buka Pesan KOL
+                                                        </a>
+                                                    </li>
+                                                </ul>
                                             </div>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="5" class="p-8 text-center text-xs text-slate-400">
-                                            Tidak ada KOL yang terdaftar pada kampanye ini dengan filter yang dipilih.
+                                        <td colspan="5" class="px-6 py-10 text-center text-sm text-slate-400">
+                                            Tidak ada KOL pada kampanye ini dengan filter status yang dipilih.
                                         </td>
                                     </tr>
                                 @endforelse
@@ -242,84 +363,170 @@
                 </div>
             </div>
 
-            {{-- RIGHT COLUMN: TEMPLATE COMPOSER & PREVIEW (5 Cols) --}}
-            <div class="lg:col-span-5 space-y-4">
-                {{-- Template Editor Box --}}
-                <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-bold text-slate-900 tracking-tight">Draf Pesan Scope of Work</h3>
-                        <span class="text-[10px] text-slate-400">Variabel dinamis didukung</span>
+            {{-- RIGHT COLUMN: TEMPLATE COMPOSER & LIVE PREVIEW (5 Cols, sticky on desktop) --}}
+            <div class="space-y-4 lg:sticky lg:top-6 lg:col-span-5">
+                {{-- Template Editor Card --}}
+                <div
+                    x-data="{
+                        insertVar(token) {
+                            const el = this.$refs.templateInput;
+                            if (!el) {
+                                $wire.set('templateBody', ($wire.get('templateBody') || '') + ' ' + token);
+                                return;
+                            }
+                            const start = el.selectionStart ?? el.value.length;
+                            const end = el.selectionEnd ?? el.value.length;
+                            const next = el.value.slice(0, start) + token + el.value.slice(end);
+                            el.value = next;
+                            $wire.set('templateBody', next);
+                            this.$nextTick(() => {
+                                el.focus();
+                                el.setSelectionRange(start + token.length, start + token.length);
+                            });
+                        }
+                    }"
+                    class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900">Draf Scope of Work</h2>
+                            <p class="text-xs text-slate-400">Klik variabel untuk menyisipkan otomatis per KOL</p>
+                        </div>
+                        <button
+                            type="button"
+                            wire:click="resetTemplate"
+                            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+                            title="Kembalikan ke template bawaan"
+                        >
+                            <x-icon name="o-arrow-path" class="h-3 w-3" />
+                            Reset
+                        </button>
                     </div>
 
-                    {{-- Insert chips --}}
-                    <div class="flex flex-wrap gap-1">
-                        <button
-                            type="button"
-                            x-on:click="$wire.set('templateBody', $wire.get('templateBody') + ' {kol_name}')"
-                            class="rounded bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 text-[10px] font-mono text-slate-700 transition-colors"
-                        >
-                            + {kol_name}
-                        </button>
-                        <button
-                            type="button"
-                            x-on:click="$wire.set('templateBody', $wire.get('templateBody') + ' {campaign_name}')"
-                            class="rounded bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 text-[10px] font-mono text-slate-700 transition-colors"
-                        >
-                            + {campaign_name}
-                        </button>
-                        <button
-                            type="button"
-                            x-on:click="$wire.set('templateBody', $wire.get('templateBody') + ' {product_names}')"
-                            class="rounded bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 text-[10px] font-mono text-slate-700 transition-colors"
-                        >
-                            + {product_names}
-                        </button>
-                        <button
-                            type="button"
-                            x-on:click="$wire.set('templateBody', $wire.get('templateBody') + ' {agreed_rate}')"
-                            class="rounded bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 text-[10px] font-mono text-slate-700 transition-colors"
-                        >
-                            + {agreed_rate}
-                        </button>
+                    {{-- All 6 Dynamic Variable Chips --}}
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach([
+                            '{kol_name}' => 'Nama KOL',
+                            '{campaign_name}' => 'Kampanye',
+                            '{product_names}' => 'Produk',
+                            '{agreed_rate}' => 'Fee Deal',
+                            '{task_count}' => 'Jml Task',
+                            '{tasks_summary}' => 'Daftar Task',
+                        ] as $token => $label)
+                            <button
+                                type="button"
+                                x-on:click="insertVar('{{ $token }}')"
+                                title="Sisipkan {{ $token }}"
+                                class="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-[0.97] transition-all"
+                            >
+                                <span class="text-slate-400">+</span>
+                                <span>{{ $label }}</span>
+                            </button>
+                        @endforeach
                     </div>
 
-                    {{-- Textarea --}}
-                    <textarea
-                        wire:model.live.debounce.300ms="templateBody"
-                        rows="8"
-                        class="textarea textarea-bordered w-full text-xs font-mono text-slate-800 leading-relaxed focus:border-primary focus:ring-1 focus:ring-primary"
-                        placeholder="Tulis draf pesan SoW di sini..."
-                    ></textarea>
+                    {{-- Unified Composer Box --}}
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/40 transition-all focus-within:border-primary/50 focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/10">
+                        <textarea
+                            x-ref="templateInput"
+                            wire:model.live.debounce.300ms="templateBody"
+                            rows="8"
+                            class="w-full resize-y border-0 bg-transparent px-3.5 py-3 text-sm leading-relaxed text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                            placeholder="Tulis draf pesan SoW di sini..."
+                        ></textarea>
+                        <div class="flex items-center justify-between border-t border-slate-100 px-3.5 py-1.5 text-xs text-slate-400">
+                            <span>Mendukung *tebal* untuk WhatsApp</span>
+                            <span class="tabular-nums">{{ mb_strlen($templateBody) }} karakter</span>
+                        </div>
+                    </div>
                 </div>
 
-                {{-- WhatsApp Live Message Preview --}}
-                <div class="rounded-xl border border-slate-200/80 bg-slate-100/70 p-4 shadow-xs space-y-2">
-                    <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-                        <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                            <x-icon name="o-device-phone-mobile" class="h-4 w-4 text-emerald-600" />
-                            Live Preview WhatsApp
+                {{-- Dual-Channel Live Preview Card --}}
+                <div
+                    x-data="{ previewChannel: 'internal' }"
+                    class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <h2 class="text-sm font-bold text-slate-900">Pratinjau Pesan</h2>
+                            @if($previewDeal)
+                                <p class="truncate text-xs text-slate-500">
+                                    Untuk <span class="font-semibold text-slate-700">{{ $previewDeal->kol->name }}</span>
+                                </p>
+                            @endif
                         </div>
-                        @if($previewDeal)
-                            <span class="text-[10px] font-semibold text-slate-500">
-                                Target: {{ $previewDeal->kol->name }}
-                            </span>
-                        @endif
+
+                        {{-- Channel Preview Switch --}}
+                        <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+                            <button
+                                type="button"
+                                x-on:click="previewChannel = 'internal'"
+                                :class="previewChannel === 'internal' ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-700'"
+                                class="rounded-md px-2.5 py-1 transition-all"
+                            >
+                                Internal Chat
+                            </button>
+                            <button
+                                type="button"
+                                x-on:click="previewChannel = 'whatsapp'"
+                                :class="previewChannel === 'whatsapp' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500 hover:text-slate-700'"
+                                class="rounded-md px-2.5 py-1 transition-all"
+                            >
+                                WhatsApp
+                            </button>
+                        </div>
                     </div>
 
                     @if($previewDeal)
-                        {{-- WhatsApp Chat Bubble Simulation --}}
-                        <div class="p-3 bg-[#EFEAE2] rounded-lg border border-slate-200/60 min-h-[160px] flex flex-col justify-end">
-                            <div class="max-w-[90%] bg-[#DCF8C6] text-slate-900 rounded-lg rounded-tr-none p-3 shadow-xs text-xs whitespace-pre-wrap leading-relaxed">
-                                {!! nl2br(e($this->renderTemplate($previewDeal))) !!}
-                                <div class="mt-1 flex items-center justify-end gap-1 text-[9px] text-slate-400 font-mono">
-                                    <span>{{ now()->format('H:i') }}</span>
-                                    <x-icon name="o-check" class="h-2.5 w-2.5 text-blue-500" />
+                        @php
+                            $previewMessage = $this->renderTemplate($previewDeal);
+                        @endphp
+
+                        {{-- Internal Chat Preview --}}
+                        <div
+                            x-show="previewChannel === 'internal'"
+                            class="flex min-h-[180px] flex-col justify-end rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5"
+                        >
+                            <div class="ml-auto max-w-[92%] space-y-1">
+                                <div class="flex items-center justify-end gap-1.5 text-xs text-slate-400">
+                                    <span class="rounded bg-primary/10 px-1.5 py-0.5 font-semibold text-primary">SoW Broadcast</span>
+                                    @if($currentCampaign)
+                                        <span class="truncate max-w-[140px]">{{ $currentCampaign->name }}</span>
+                                    @endif
                                 </div>
+                                <div class="rounded-2xl rounded-br-sm bg-primary px-3.5 py-2.5 text-[12.5px] leading-relaxed text-white shadow-xs whitespace-pre-wrap break-words">{{ $previewMessage }}<div class="mt-1.5 flex items-center justify-end gap-1 text-xs tabular-nums text-white/70"><span>{{ now()->format('H:i') }}</span><span>•</span><span>Terkirim</span></div></div>
                             </div>
                         </div>
+
+                        {{-- WhatsApp Preview --}}
+                        <div
+                            x-show="previewChannel === 'whatsapp'"
+                            x-cloak
+                            class="flex min-h-[180px] flex-col justify-end rounded-xl border border-slate-200/70 bg-[#EFEAE2] p-3.5"
+                        >
+                            <div class="ml-auto max-w-[92%] rounded-xl rounded-tr-none bg-[#DCF8C6] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-slate-900 shadow-xs whitespace-pre-wrap break-words">{{ $previewMessage }}<div class="mt-1 flex items-center justify-end gap-1 text-xs tabular-nums text-slate-500"><span>{{ now()->format('H:i') }}</span><x-icon name="o-check" class="h-3 w-3 text-sky-500" /></div></div>
+                        </div>
+
+                        {{-- Quick Footer Action for Previewed KOL --}}
+                        <div class="flex items-center justify-between pt-0.5 text-xs">
+                            <a
+                                href="{{ route('messages.index', ['kol' => $previewDeal->kol_id]) }}"
+                                class="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-primary transition-colors"
+                            >
+                                <x-icon name="o-chat-bubble-left-right" class="h-3.5 w-3.5" />
+                                Buka thread di Pesan KOL
+                            </a>
+                            <button
+                                type="button"
+                                wire:click="sendSingleInternal('{{ $previewDeal->id }}')"
+                                class="font-semibold text-primary hover:underline underline-offset-2"
+                            >
+                                Kirim ke {{ $previewDeal->kol->name }} →
+                            </button>
+                        </div>
                     @else
-                        <div class="p-6 text-center text-xs text-slate-400">
-                            Pilih atau tambahkan KOL ke kampanye ini untuk melihat simulasi pesan.
+                        <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
+                            Tambahkan KOL ke kampanye ini untuk melihat pratinjau pesan secara langsung.
                         </div>
                     @endif
                 </div>

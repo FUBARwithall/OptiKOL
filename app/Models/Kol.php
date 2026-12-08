@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 class Kol extends Model
 {
@@ -55,7 +57,7 @@ class Kol extends Model
     }
 
     /**
-     * Torch Tiering Formula based on followers
+     * Brand Tiering Formula based on followers
      */
     public static function determineTier(int $followers): string
     {
@@ -81,7 +83,7 @@ class Kol extends Model
     }
 
     /**
-     * Torch CPM Threshold Formula:
+     * Brand CPM Threshold Formula:
      * < 10.000       => Worth It!
      * 10.000 - 16.000 => Bagus
      * 16.000 - 30.000 => OK
@@ -106,6 +108,25 @@ class Kol extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function avatarUrl(): ?string
+    {
+        if ($this->user && ($userAvatar = $this->user->avatarUrl())) {
+            return $userAvatar;
+        }
+
+        if (blank($this->avatar_path)) {
+            return null;
+        }
+
+        if (str_starts_with($this->avatar_path, 'http://') || str_starts_with($this->avatar_path, 'https://')) {
+            return $this->avatar_path;
+        }
+
+        return Storage::disk('public')->exists($this->avatar_path)
+            ? Storage::disk('public')->url($this->avatar_path)
+            : null;
     }
 
     public function socials(): HasMany
@@ -139,5 +160,15 @@ class Kol extends Model
     public function products(): BelongsToMany
     {
         return $this->belongsToMany(Product::class, 'kol_product')->withTimestamps();
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(KolMessage::class)->orderBy('created_at');
+    }
+
+    public function latestMessage(): HasOne
+    {
+        return $this->hasOne(KolMessage::class)->latest('created_at');
     }
 }
